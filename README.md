@@ -39,6 +39,7 @@ num CRM visual — do primeiro contato ao fechamento.
 - [⚠️ Antes de usar](#️-antes-de-usar)
 - [Features](#-features)
 - [Quickstart](#-quickstart)
+- [MCP e agentes.chat](docs/MCP.md)
 - [Uso no dia a dia](#-uso-no-dia-a-dia)
 - [Stack](#-stack)
 - [Estrutura do projeto](#-estrutura-do-projeto)

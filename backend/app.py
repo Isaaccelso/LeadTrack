@@ -56,9 +56,11 @@ import rotas_config
 import rotas_conversa
 import rotas_instagram
 import rotas_leads
+import mcp_server
 
 app = Flask(__name__)
 app.register_blueprint(rotas_leads.bp)
+app.register_blueprint(mcp_server.bp)
 app.register_blueprint(rotas_instagram.bp)
 app.register_blueprint(rotas_analytics.bp)
 app.register_blueprint(rotas_config.bp)

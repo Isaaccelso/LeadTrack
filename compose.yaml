@@ -1,0 +1,11 @@
+services:
+  prospectos:
+    build: .
+    ports:
+      - "${PROSPECCAO_BIND:-127.0.0.1}:5000:5000"
+    volumes:
+      - prospectos-data:/data
+    restart: unless-stopped
+
+volumes:
+  prospectos-data:

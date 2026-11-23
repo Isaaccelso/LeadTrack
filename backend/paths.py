@@ -33,7 +33,9 @@ if EMPACOTADO:
     DIR_DADOS = Path(os.environ.get("APPDATA", str(Path.home()))) / "ProspectOS"
 else:
     DIR_RECURSOS = _DIR_FONTE
-    DIR_DADOS = _DIR_FONTE
+    # Em container, mantenha os dados fora da imagem para que um volume possa
+    # persistir banco, backups, logs e sessões entre recriações.
+    DIR_DADOS = Path(os.environ.get("PROSPECCAO_DATA_DIR", str(_DIR_FONTE)))
 
 
 def caminho_recurso(*partes):

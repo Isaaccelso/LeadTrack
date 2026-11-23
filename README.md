@@ -19,7 +19,7 @@ num CRM visual — do primeiro contato ao fechamento.
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
 ![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
-![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Docker-0078D6?logo=docker&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 [![GitHub stars](https://img.shields.io/github/stars/nando0x/ProspectOS?style=social)](https://github.com/nando0x/ProspectOS)
@@ -77,7 +77,8 @@ Leia isto com atenção antes de rodar qualquer coisa:
 - 🔧 **Sem garantia de funcionamento contínuo.** Instagram e Google mudam suas proteções com frequência. Se algo parar de funcionar, é provavelmente por isso.
 - 🚫 **Sem afiliação** com Google, Meta/Instagram, nem com os projetos de terceiros usados (`gosom/google-maps-scraper`, `instagrapi`).
 - 📄 Fornecido **"como está"**, sem garantias. Veja [`LICENSE`](LICENSE) (MIT).
-- 🪟 **Windows apenas.** Os scripts de conveniência (`.bat`) e o binário do scraper de Maps são específicos para Windows.
+- 🪟 **Execução nativa no Windows.** Os scripts de conveniência (`.bat`) e o binário do scraper de Maps são específicos para Windows.
+- 🐳 **Docker (experimental):** a interface, API e o canal Instagram podem rodar em Linux; o scraper `.exe` do Google Maps continua exclusivo do Windows.
 
 ---
 
@@ -108,7 +109,7 @@ Leia isto com atenção antes de rodar qualquer coisa:
 
 - [Python 3.11+](https://www.python.org/downloads/)
 - [Node.js 20+](https://nodejs.org/)
-- Windows (scripts `.bat` e o scraper de Maps são específicos da plataforma)
+- Windows para a execução nativa, ou Docker Engine + Docker Compose para rodar a interface e a API em Linux
 
 ### 1. Clone o repositório
 
@@ -139,6 +140,20 @@ Tem duas formas de configurar, escolha a que for mais fácil pra você:
 - **Editando o `.env` manualmente:** abra o arquivo `backend/.env` num editor de texto e preencha o valor da chave correspondente (`GEMINI_API_KEY`, `GROQ_API_KEY` ou `NVIDIA_API_KEY`).
 
 > Se você configurar dos dois jeitos, o que estiver salvo pela interface tem prioridade sobre o `.env`.
+
+### Rodar com Docker
+
+Com Docker Engine e o plugin Docker Compose instalados, na raiz do projeto execute:
+
+```sh
+docker compose up --build -d
+```
+
+Abra **http://localhost:5000**. A primeira execução compila o frontend e cria o volume `prospectos-data`, onde ficam o banco SQLite, backups, logs e dados do Instagram. Para parar, use `docker compose down`; os dados continuam no volume. Para apagar também os dados, use `docker compose down --volumes`.
+
+Por segurança, a porta fica disponível apenas na própria máquina. Para liberar em uma interface de rede específica, defina `PROSPECCAO_BIND` ao iniciar o Compose (no PowerShell: `$env:PROSPECCAO_BIND="0.0.0.0"; docker compose up -d`; no Linux/macOS: `PROSPECCAO_BIND=0.0.0.0 docker compose up -d`). Faça isso somente atrás de um proxy com autenticação e HTTPS ou em uma rede confiável, pois o app não possui autenticação própria.
+
+No container, as chaves salvas pela interface ficam no banco persistido no volume, porque o cofre de credenciais do Windows não está disponível. Proteja esse volume e os backups como dados sensíveis. O scraper `google-maps-scraper.exe` não roda em Linux; para buscas do Maps no Docker, configure a Google Places API em **Configurações → Fonte de dados**. O canal Instagram não depende desse executável.
 
 > 💡 **Opcional — Google PageSpeed:** para incluir a nota oficial de desempenho do Google no diagnóstico em PDF, adicione uma chave do [PageSpeed Insights](https://developers.google.com/speed/docs/insights/v5/get-started) em Configurações. É gratuita e funciona sem chave para uso leve.
 

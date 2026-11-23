@@ -143,9 +143,18 @@ if __name__ == "__main__":
     modo_dev = os.environ.get("PROSPECCAO_DEBUG", "false").lower() == "true"
     if modo_dev:
         # dev com auto-reload do Flask, comportamento de sempre
-        app.run(debug=True, port=5000)
+        app.run(
+            debug=True,
+            host=os.environ.get("PROSPECCAO_HOST", "127.0.0.1"),
+            port=int(os.environ.get("PROSPECCAO_PORT", "5000")),
+        )
     else:
-        porta = escolher_porta(5000)
+        porta = (
+            int(os.environ["PROSPECCAO_PORT"])
+            if "PROSPECCAO_PORT" in os.environ
+            else escolher_porta(5000)
+        )
+        host = os.environ.get("PROSPECCAO_HOST", "127.0.0.1")
         # anuncia a porta pra quem iniciou o processo (shell do app de desktop lê
         # o stdout; o arquivo cobre quem preferir ler do disco). Empacotado sem
         # console, sys.stdout pode ser None - o arquivo vira a fonte da verdade.
@@ -154,7 +163,7 @@ if __name__ == "__main__":
         except Exception:
             pass
         paths.caminho_dados("porta.txt", criar_pai=True).write_text(str(porta), encoding="utf-8")
-        logger.info("servindo em http://127.0.0.1:%s", porta)
+        logger.info("servindo em http://%s:%s", host, porta)
 
         # empacotado não tem iniciar.bat: o próprio app abre a interface - exceto
         # quando quem subiu o backend foi o shell de desktop (Electron), que tem
@@ -165,4 +174,4 @@ if __name__ == "__main__":
         # waitress: servidor WSGI de produção (o dev server do Flask não é pra isso)
         from waitress import serve
 
-        serve(app, host="127.0.0.1", port=porta, threads=8)
+        serve(app, host=host, port=porta, threads=8)

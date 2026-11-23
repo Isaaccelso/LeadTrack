@@ -18,6 +18,10 @@ export function InstalacaoDoc() {
       <DocH2>Requisitos</DocH2>
       <DocList>
         <li>
+          <strong>Docker Compose</strong> — alternativa para rodar a interface e
+          a API em um container; o scraper do Maps continua exclusivo do Windows.
+        </li>
+        <li>
           <strong>Windows</strong> — os scripts <DocCode>.bat</DocCode> e o
           executável do scraper são específicos para Windows.
         </li>
@@ -27,6 +31,22 @@ export function InstalacaoDoc() {
         <li>
           <strong>Node.js 20+</strong> — para rodar o frontend React (o
           scraper do Maps também usa Node.js internamente, via Playwright).
+        </li>
+      </DocList>
+
+      <DocH2>Executar com Docker</DocH2>
+      <DocList>
+        <li>
+          Na raiz do projeto, rode <DocCode>docker compose up --build -d</DocCode>.
+        </li>
+        <li>
+          Acesse <DocCode>http://localhost:5000</DocCode>. O volume{" "}
+          <DocCode>prospectos-data</DocCode> mantém banco e sessões entre reinícios.
+        </li>
+        <li>
+          As chaves configuradas pela interface ficam no banco do volume. O
+          scraper Windows não roda no container; configure a Google Places API
+          para buscar no Maps.
         </li>
       </DocList>
 

@@ -1,13 +1,6 @@
-"""Testes de paths.py e da infra de servir o app (porta dinâmica + SPA fallback).
+"""Testes dos caminhos e da infra de servir o app (porta dinâmica + SPA fallback)."""
 
-paths.py é a fundação do app empacotado: decide onde ficam recursos (read-only)
-e dados (graváveis). Errar isso significa app instalado que não grava nada ou
-update que apaga leads - por isso os dois modos são testados explicitamente.
-"""
-
-import importlib
 import socket
-import sys
 from pathlib import Path
 
 import pytest
@@ -19,13 +12,10 @@ import paths
 
 
 # ---------------------------------------------------------------------------
-# Modo fonte (clone/dev): tudo na pasta do projeto, como sempre foi
+# Recursos e dados no modo local
 # ---------------------------------------------------------------------------
 
 class TestModoFonte:
-    def test_nao_empacotado(self):
-        assert paths.EMPACOTADO is False
-
     def test_recursos_e_dados_sao_a_pasta_do_backend(self):
         pasta_backend = Path(paths.__file__).parent
         assert paths.DIR_RECURSOS == pasta_backend
@@ -50,31 +40,6 @@ class TestModoFonte:
         paths.garantir_pastas_de_dados()
         for sub in ("backups", "saidas", "logs", "instagram/sessao", "instagram/comentarios"):
             assert (tmp_path / "dados" / sub).is_dir(), f"faltou criar {sub}"
-
-
-# ---------------------------------------------------------------------------
-# Modo empacotado (PyInstaller): recursos no bundle, dados em %APPDATA%
-# ---------------------------------------------------------------------------
-
-class TestModoEmpacotado:
-    def test_dados_vao_para_appdata_e_recursos_para_o_bundle(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(sys, "frozen", True, raising=False)
-        monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path / "bundle"), raising=False)
-        monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
-        try:
-            recarregado = importlib.reload(paths)
-            assert recarregado.EMPACOTADO is True
-            assert recarregado.DIR_RECURSOS == tmp_path / "bundle"
-            assert recarregado.DIR_DADOS == tmp_path / "appdata" / "ProspectOS"
-            # a separação é o que garante que um update não apaga os leads
-            assert recarregado.DIR_RECURSOS != recarregado.DIR_DADOS
-        finally:
-            monkeypatch.undo()
-            importlib.reload(paths)  # restaura o módulo pro modo fonte
-
-    def test_estado_restaurado_apos_o_teste_anterior(self):
-        # sanidade: o reload do finally devolveu o módulo ao modo fonte
-        assert paths.EMPACOTADO is False
 
 
 # ---------------------------------------------------------------------------

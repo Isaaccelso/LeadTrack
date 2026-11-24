@@ -341,8 +341,7 @@ def _executar_scraper(arquivo_bruto, ambiente, flags_extras=()):
 
     try:
         # cwd precisa ser GRAVÁVEL: o scraper cria arquivos de trabalho (cache do
-        # Playwright etc.) - empacotado, a pasta do app é read-only, então usamos
-        # a área de dados
+        # Playwright etc.), então usamos a área de dados gravável.
         returncode, stderr_completo = rodar_scraper_com_progresso(
             comando=comando_scraper,
             cwd=str(DIR_DADOS),
@@ -533,10 +532,8 @@ def _rodar_busca_em_background(areas=None):
         pasta_saidas = DIR_DADOS / "saidas"
         pasta_saidas.mkdir(parents=True, exist_ok=True)
 
-        # caminho do Node usado pelo Playwright embutido no scraper: pode vir da
-        # tabela configuracoes (chave "node_path"), da variável de ambiente, do
-        # Node portátil distribuído junto com o app empacotado, ou cai no local
-        # padrão de instalação do Windows
+        # caminho do Node usado pelo Playwright: pode vir da tabela configuracoes
+        # (chave "node_path"), da variável de ambiente ou do padrão do Windows.
         node_embutido = caminho_recurso("node", "node.exe")
         ambiente = os.environ.copy()
         ambiente["PLAYWRIGHT_NODEJS_PATH"] = (

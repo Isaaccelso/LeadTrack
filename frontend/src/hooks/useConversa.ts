@@ -1,4 +1,3 @@
-import { useEffect } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { conversaService } from "@/services/conversaService"
@@ -24,29 +23,6 @@ export function useEstadoCaptura() {
     queryFn: conversaService.estadoCaptura,
     refetchInterval: 5000,
   })
-}
-
-/** No app de desktop, a janela do WhatsApp empurra eventos assim que captura
- * algo - isso tira o atraso do polling. No navegador, window.prospectOS não
- * existe e o hook simplesmente não faz nada. */
-export function useEventosDoCockpit(canal: string, leadRef: string) {
-  const queryClient = useQueryClient()
-
-  useEffect(() => {
-    const ponte = window.prospectOS
-    if (!ponte?.aoReceber) return
-
-    const cancelarNovas = ponte.aoReceber("cockpit:mensagens-novas", () => {
-      queryClient.invalidateQueries({ queryKey: chaveConversa(canal, leadRef) })
-    })
-    const cancelarFalha = ponte.aoReceber("cockpit:leitura-falhou", () => {
-      queryClient.invalidateQueries({ queryKey: ["estado-captura"] })
-    })
-    return () => {
-      cancelarNovas()
-      cancelarFalha()
-    }
-  }, [canal, leadRef, queryClient])
 }
 
 export function useConversaMutations(canal: string, leadRef: string) {

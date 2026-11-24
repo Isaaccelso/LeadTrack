@@ -10,9 +10,8 @@ interface StatusCapturaProps {
  * Três estados possíveis, e nenhum deles é silencioso:
  * lendo (verde) · leitura quebrada (vermelho) · modo manual (neutro).
  *
- * A pergunta que decide não é "estou no Electron?", e sim "existe leitura
- * viva?" - isso cobre também o caso de estar no app com a janela do WhatsApp
- * fechada.
+ * A interface diferencia uma leitura viva do modo manual para deixar claro
+ * quando as mensagens precisam ser registradas pelo usuário.
  */
 export function StatusCaptura({ estado, onAbrirWhatsapp }: StatusCapturaProps) {
   if (estado?.ativa && estado.seletores_ok) {

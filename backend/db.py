@@ -16,9 +16,8 @@ from paths import DIR_DADOS, DIR_RECURSOS
 
 logger = logging.getLogger(__name__)
 
-# APP_DIR aponta pros RECURSOS (código, scraper .exe) - continua exportado porque
-# jobs.py e outros o usam. Dados graváveis (banco, backups) vêm de DIR_DADOS:
-# na fonte é a mesma pasta de sempre; empacotado vira %APPDATA%\ProspectOS.
+# APP_DIR aponta pros recursos do projeto. Dados graváveis (banco, backups)
+# vêm de DIR_DADOS.
 APP_DIR = DIR_RECURSOS
 CAMINHO_BANCO = DIR_DADOS / "leads.db"
 PASTA_BACKUPS = DIR_DADOS / "backups"

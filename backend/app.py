@@ -20,7 +20,6 @@ O código está dividido por responsabilidade:
 import logging
 import os
 import sqlite3
-import threading
 import webbrowser
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -76,19 +75,15 @@ def tratar_erro_generico(erro):
 
 
 # ---------------------------------------------------------------------------
-# Servir o frontend buildado (produção/empacotado)
+# Servir o frontend buildado (produção)
 #
 # Em dev o Vite (porta 5173) continua sendo a interface, com proxy pra cá.
-# Empacotado (ou rodando só o backend com o build feito), o próprio Flask serve
-# o dist/ na MESMA origem da API - como o frontend chama tudo por /api/*
+# Rodando só o backend com o build feito, o Flask serve o dist/ na MESMA origem
+# da API - como o frontend chama tudo por /api/*
 # relativo, nenhuma configuração de URL é necessária.
 # ---------------------------------------------------------------------------
 
-DIR_FRONTEND_DIST = (
-    paths.caminho_recurso("frontend_dist")
-    if paths.EMPACOTADO
-    else Path(__file__).parent.parent / "frontend" / "dist"
-)
+DIR_FRONTEND_DIST = Path(__file__).parent.parent / "frontend" / "dist"
 
 
 @app.route("/", defaults={"caminho": "index.html"})
@@ -137,10 +132,6 @@ def escolher_porta(preferida=5000):
         return sock.getsockname()[1]
 
 
-def _abrir_navegador(porta):
-    webbrowser.open(f"http://127.0.0.1:{porta}")
-
-
 if __name__ == "__main__":
     modo_dev = os.environ.get("PROSPECCAO_DEBUG", "false").lower() == "true"
     if modo_dev:
@@ -157,21 +148,13 @@ if __name__ == "__main__":
             else escolher_porta(5000)
         )
         host = os.environ.get("PROSPECCAO_HOST", "127.0.0.1")
-        # anuncia a porta pra quem iniciou o processo (shell do app de desktop lê
-        # o stdout; o arquivo cobre quem preferir ler do disco). Empacotado sem
-        # console, sys.stdout pode ser None - o arquivo vira a fonte da verdade.
+        # anuncia a porta para quem iniciou o processo.
         try:
             print(f"LISTENING_ON={porta}", flush=True)
         except Exception:
             pass
         paths.caminho_dados("porta.txt", criar_pai=True).write_text(str(porta), encoding="utf-8")
         logger.info("servindo em http://%s:%s", host, porta)
-
-        # empacotado não tem iniciar.bat: o próprio app abre a interface - exceto
-        # quando quem subiu o backend foi o shell de desktop (Electron), que tem
-        # janela própria e seta PROSPECTOS_NO_BROWSER=1
-        if paths.EMPACOTADO and os.environ.get("PROSPECTOS_NO_BROWSER") != "1":
-            threading.Timer(1.0, _abrir_navegador, args=(porta,)).start()
 
         # waitress: servidor WSGI de produção (o dev server do Flask não é pra isso)
         from waitress import serve

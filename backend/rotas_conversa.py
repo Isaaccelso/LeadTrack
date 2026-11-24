@@ -189,7 +189,7 @@ def listar_mensagens(canal, lead_ref):
 @bp.route("/api/conversa/<canal>/<path:lead_ref>/mensagens", methods=["POST"])
 def adicionar_mensagem(canal, lead_ref):
     """Registra uma mensagem à mão. É a rede de segurança do cockpit: funciona
-    no navegador (sem Electron) e quando a captura do WhatsApp falha."""
+    no navegador e quando a captura do WhatsApp falha."""
     _lead, erro = _validar_alvo(canal, lead_ref)
     if erro:
         return erro
@@ -360,7 +360,7 @@ def _resolver_lead_por_telefone(telefone):
 @bp.route("/api/conversa/estado-captura")
 def obter_estado_captura():
     """Diz se a leitura do WhatsApp está viva. A interface usa isto (e não a
-    presença do Electron) pra escolher entre modo automático e manual: cobre
+    atividade da captura pra escolher entre modo automático e manual: cobre
     também o caso "estou no app, mas fechei a janela do WhatsApp"."""
     visto_em = _estado_captura["visto_em"]
     viva = False

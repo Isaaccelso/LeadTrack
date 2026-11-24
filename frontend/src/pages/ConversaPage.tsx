@@ -18,7 +18,6 @@ import {
   useConversa,
   useConversaMutations,
   useEstadoCaptura,
-  useEventosDoCockpit,
 } from "@/hooks/useConversa"
 import { cn } from "@/lib/utils"
 import type { Lead } from "@/types/lead"
@@ -41,8 +40,6 @@ export function ConversaPage() {
   const capturaAtiva = Boolean(captura?.ativa)
   const { data, isLoading } = useConversa(CANAL, placeId, capturaAtiva)
   const { adicionarMensagem, removerMensagem, analisar } = useConversaMutations(CANAL, placeId)
-  useEventosDoCockpit(CANAL, placeId)
-
   const { copiado, copiar } = useClipboard()
   const mensagens = useMemo(() => data?.mensagens ?? [], [data])
 

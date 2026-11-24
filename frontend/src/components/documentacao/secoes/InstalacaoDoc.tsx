@@ -18,19 +18,20 @@ export function InstalacaoDoc() {
       <DocH2>Requisitos</DocH2>
       <DocList>
         <li>
-          <strong>Docker Compose</strong> — alternativa para rodar a interface e
-          a API em um container; o scraper do Maps continua exclusivo do Windows.
+          <strong>Docker Compose</strong> — roda a interface, a API e o scraper
+          original do Maps juntos em um container Linux.
         </li>
         <li>
-          <strong>Windows</strong> — os scripts <DocCode>.bat</DocCode> e o
-          executável do scraper são específicos para Windows.
+          <strong>Windows</strong> — necessário apenas para o atalho local{" "}
+          <DocCode>.bat</DocCode> e a execução nativa fora do Docker.
         </li>
         <li>
           <strong>Python 3.11+</strong> — para o backend Flask.
         </li>
         <li>
-          <strong>Node.js 20+</strong> — para rodar o frontend React (o
-          scraper do Maps também usa Node.js internamente, via Playwright).
+          <strong>Node.js 20+</strong> — para compilar o frontend React.
+          O container instala o Chromium e os componentes do Playwright usados
+          pelo scraper.
         </li>
       </DocList>
 
@@ -45,8 +46,7 @@ export function InstalacaoDoc() {
         </li>
         <li>
           As chaves configuradas pela interface ficam no banco do volume. O
-          scraper Windows não roda no container; configure a Google Places API
-          para buscar no Maps.
+          scraper Linux é compilado e incluído automaticamente na imagem.
         </li>
       </DocList>
 
@@ -60,10 +60,10 @@ export function InstalacaoDoc() {
           preencha ao menos uma chave de IA gratuita (Gemini, Groq ou NVIDIA).
         </li>
         <li>
-          Baixe o <DocCode>google-maps-scraper.exe</DocCode> (projeto{" "}
-          <DocCode>gosom/google-maps-scraper</DocCode>) e coloque na raiz do
-          backend, ao lado de <DocCode>app.py</DocCode>. Sem ele, buscas no
-          Maps falham.
+          Para execução nativa no Windows, baixe o executável do projeto{" "}
+          <DocCode>gosom/google-maps-scraper</DocCode> e coloque-o na pasta
+          backend como <DocCode>google-maps-scraper.exe</DocCode>. No Docker,
+          ele é compilado automaticamente para Linux.
         </li>
         <li>
           Rode com <DocCode>py app.py</DocCode> —{" "}

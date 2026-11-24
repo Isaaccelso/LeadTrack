@@ -16,9 +16,9 @@ const OPCOES: Array<{
 }> = [
   {
     valor: "scraper",
-    titulo: "Scraper local",
+    titulo: "Scraper original",
     subtitulo: "gosom/google-maps-scraper",
-    descricao: "Executa no seu computador e não consome chamadas de uma API paga.",
+    descricao: "Executa o projeto gosom/google-maps-scraper no servidor, dentro do container.",
     Icone: MonitorCog,
   },
   {

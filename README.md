@@ -78,8 +78,8 @@ Leia isto com atenção antes de rodar qualquer coisa:
 - 🔧 **Sem garantia de funcionamento contínuo.** Instagram e Google mudam suas proteções com frequência. Se algo parar de funcionar, é provavelmente por isso.
 - 🚫 **Sem afiliação** com Google, Meta/Instagram, nem com os projetos de terceiros usados (`gosom/google-maps-scraper`, `instagrapi`).
 - 📄 Fornecido **"como está"**, sem garantias. Veja [`LICENSE`](LICENSE) (MIT).
-- 🪟 **Execução nativa no Windows.** Os scripts de conveniência (`.bat`) e o binário do scraper de Maps são específicos para Windows.
-- 🐳 **Docker (experimental):** a interface, API e o canal Instagram podem rodar em Linux; o scraper `.exe` do Google Maps continua exclusivo do Windows.
+- 🪟 **Desenvolvimento local no Windows.** O atalho `iniciar.bat` é uma conveniência de desenvolvimento.
+- 🐳 **VPS Linux:** o Docker compila o frontend e o scraper original para Linux, instala o Chromium/Playwright e executa tudo no mesmo container.
 
 ---
 
@@ -154,31 +154,17 @@ Abra **http://localhost:5000**. A primeira execução compila o frontend e cria 
 
 Por segurança, a porta fica disponível apenas na própria máquina. Para liberar em uma interface de rede específica, defina `PROSPECCAO_BIND` ao iniciar o Compose (no PowerShell: `$env:PROSPECCAO_BIND="0.0.0.0"; docker compose up -d`; no Linux/macOS: `PROSPECCAO_BIND=0.0.0.0 docker compose up -d`). Faça isso somente atrás de um proxy com autenticação e HTTPS ou em uma rede confiável, pois o app não possui autenticação própria.
 
-No container, as chaves salvas pela interface ficam no banco persistido no volume, porque o cofre de credenciais do Windows não está disponível. Proteja esse volume e os backups como dados sensíveis. O scraper `google-maps-scraper.exe` não roda em Linux; para buscas do Maps no Docker, configure a Google Places API em **Configurações → Fonte de dados**. O canal Instagram não depende desse executável.
+No container, as chaves salvas pela interface ficam no banco persistido no volume, porque o cofre de credenciais do Windows não está disponível. Proteja esse volume e os backups como dados sensíveis. O scraper original `gosom/google-maps-scraper` é compilado para Linux durante o build e executado no mesmo container da aplicação. O canal Instagram não depende dele.
 
 > 💡 **Opcional — Google PageSpeed:** para incluir a nota oficial de desempenho do Google no diagnóstico em PDF, adicione uma chave do [PageSpeed Insights](https://developers.google.com/speed/docs/insights/v5/get-started) em Configurações. É gratuita e funciona sem chave para uso leve.
 
 > 💡 **Recomendado — Seu perfil:** ainda em Configurações, preencha "Seu perfil" (nome e o que você faz). As mensagens geradas por IA saem assinadas e na sua voz, em vez de genéricas.
 
-### 3. Baixe a dependência externa do scraper
+### 3. Scraper do Google Maps
 
-O `google-maps-scraper.exe` **não vem no repositório** (é um binário de terceiros, ~60MB, de outro projeto open source, então não faz sentido versionar binário compilado dentro de um repo git). Passo a passo completo, sem pular nada:
+No Docker, não é necessário baixar executáveis: a imagem compila o projeto original [gosom/google-maps-scraper](https://github.com/gosom/google-maps-scraper) para Linux e inclui Chromium e Playwright. Para atualizar a versão, altere o `SCRAPER_REF` no `Dockerfile` e reconstrua a imagem. A Google Places API continua disponível como fonte alternativa opcional em **Configurações → Fonte de dados**.
 
-1. Acesse **[a página de releases mais recente](https://github.com/gosom/google-maps-scraper/releases/latest)**.
-2. Role até a seção **"Assets"** (fica perto do final da página, às vezes precisa clicar para expandir).
-3. Procure o arquivo para **Windows**. O nome muda a cada versão nova, mas segue sempre o padrão `google_maps_scraper-<versão>-windows-amd64.exe`, por exemplo: `google_maps_scraper-1.16.1-windows-amd64.exe`.
-
-   > ⚠️ Não baixe as versões `linux` ou `darwin` (essas são para Linux/Mac). Você quer especificamente a que tem `windows` no nome.
-4. Depois de baixado, **renomeie o arquivo para exatamente `google-maps-scraper.exe`** (tudo minúsculo, com hífens).
-   - No Windows, se você não estiver vendo a extensão `.exe` no nome do arquivo, isso é normal (o Windows esconde extensões conhecidas por padrão). Não precisa se preocupar, só renomeie a parte visível do nome.
-5. Mova esse arquivo para dentro da pasta `backend/` deste projeto, **no mesmo nível** do arquivo `app.py` (não dentro de nenhuma subpasta).
-6. Para conferir se deu certo, a pasta `backend/` deve conter, lado a lado: `app.py`, `processar.py` e `google-maps-scraper.exe`.
-
-> ✅ **Como saber se funcionou:** ao clicar em "Nova busca" no canal Google Maps do ProspectOS, a busca deve iniciar normalmente. Se aparecer um erro dizendo que o programa não foi encontrado, revise o nome do arquivo (passo 4) e o local onde ele está (passo 5). São os dois erros mais comuns.
->
-> Sem esse arquivo, **só o canal Google Maps fica indisponível**. O canal Instagram funciona normalmente sem ele.
-
-> ⚠️ **Erro de "Playwright/driver não disponível"?** Na primeira busca, o scraper baixa um componente (driver do Playwright) dos servidores da Microsoft — numa versão fixa, gravada dentro do `.exe`. A Microsoft remove versões antigas desse componente, então um `google-maps-scraper.exe` baixado há muito tempo pode procurar um driver que **não existe mais**. Solução: baixe de novo a [release mais recente](https://github.com/gosom/google-maps-scraper/releases/latest) e substitua o `.exe` — ou, se preferir não depender do scraper, use a **Google Places API oficial** em *Configurações → Fonte de dados*.
+Na execução nativa no Windows, o backend ainda aceita `backend/google-maps-scraper.exe`.
 
 ### 4. Faça login no Instagram (só se for usar esse canal)
 

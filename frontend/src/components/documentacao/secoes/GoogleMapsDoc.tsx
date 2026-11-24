@@ -24,9 +24,10 @@ export function GoogleMapsDoc() {
         background e mostra o progresso ao vivo.
       </DocP>
       <DocCallout variante="warning">
-        A busca depende do <DocCode>google-maps-scraper.exe</DocCode>, um
-        programa externo que precisa estar instalado na pasta do backend. Veja
-        a seção "Instalação" para os detalhes.
+        A busca usa o projeto original <DocCode>gosom/google-maps-scraper</DocCode>,
+        compilado para Linux durante a criação da imagem Docker e executado no
+        mesmo container do ProspectOS. Em execução nativa no Windows, coloque
+        <DocCode>google-maps-scraper.exe</DocCode> na pasta do backend.
       </DocCallout>
 
       <DocH2>Dupla checagem de "sem site"</DocH2>

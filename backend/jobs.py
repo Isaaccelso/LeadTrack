@@ -10,6 +10,7 @@ na fase 3).
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -204,19 +205,16 @@ def traduzir_erro_scraper(stderr, returncode):
     texto = (stderr or "").lower()
 
     if "could not install driver" in texto or "playwright" in texto:
-        # o caso mais comum NÃO é falta de Node: é um google-maps-scraper.exe
-        # antigo tentando baixar uma versão do driver do Playwright que a
-        # Microsoft já removeu dos servidores (o download volta 404)
         return (
-            "O scraper não conseguiu preparar o navegador interno. Causa mais comum: "
-            "seu google-maps-scraper.exe está desatualizado e procura um componente "
-            "(driver do Playwright) que a Microsoft já tirou do ar. Baixe a versão mais "
-            "recente em github.com/gosom/google-maps-scraper/releases e substitua o .exe "
-            "na pasta backend/. Se persistir, confira se o Node.js está instalado. "
+            "O scraper não conseguiu iniciar o Chromium/Playwright. Confira se a imagem "
+            "foi construída com sucesso e se há memória suficiente disponível. "
             "Alternativa sem scraper: use a Google Places API em Configurações → Fonte de dados."
         )
     if "no such file" in texto or "not found" in texto:
-        return "O programa google-maps-scraper.exe não foi encontrado na pasta do projeto."
+        return (
+            "O programa google-maps-scraper não foi encontrado. No Windows, coloque "
+            "google-maps-scraper.exe na pasta backend; no Docker, reconstrua a imagem."
+        )
     if "deadline exceeded" in texto or "timeout" in texto:
         return "A busca no Google Maps demorou demais e foi interrompida. Tente de novo."
 
@@ -318,8 +316,18 @@ def zoom_para_raio(raio_m):
 def _executar_scraper(arquivo_bruto, ambiente, flags_extras=()):
     """Roda o binário do scraper uma vez, com progresso ao vivo.
     Retorna None em sucesso, ou a mensagem de erro amigável em falha."""
+    binario_configurado = os.environ.get("GOOGLE_MAPS_SCRAPER_BIN")
+    binario_scraper = (
+        Path(binario_configurado) if binario_configurado
+        else shutil.which("google-maps-scraper")
+    )
+    if not binario_scraper and os.name == "nt":
+        binario_scraper = caminho_recurso("google-maps-scraper.exe")
+    if not binario_scraper:
+        return traduzir_erro_scraper("google-maps-scraper not found", 127)
+
     comando_scraper = [
-        str(caminho_recurso("google-maps-scraper.exe")),
+        str(binario_scraper),
         "-input", str(DIR_DADOS / "queries.txt"),
         "-results", str(arquivo_bruto),
         "-lang", "pt",

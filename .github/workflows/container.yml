@@ -23,3 +23,5 @@ jobs:
         run: docker build --progress=plain -t leadtrack:verify .
       - name: Check production container
         run: python scripts/check-container.py leadtrack:verify
+      - name: Check scraper environment and process lifecycle
+        run: docker run --rm --user 0 -e PROSPECCAO_DATA_DIR=/tmp/testdata leadtrack:verify uv run --locked --group dev pytest tests/test_jobs.py tests/test_scraper_ambiente.py -q

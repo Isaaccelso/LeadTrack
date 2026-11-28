@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -228,6 +229,7 @@ def _ler_stderr_em_thread(pipe, buffer_lista):
     (senão o processo trava se encher o buffer de stderr enquanto só lemos stdout)."""
     for linha in iter(pipe.readline, ""):
         buffer_lista.append(linha)
+        logger.info("%s", linha.rstrip(), extra={"event": "scraper.output", "stream": "stderr"})
     pipe.close()
 
 
@@ -245,7 +247,32 @@ def rodar_scraper_com_progresso(comando, cwd, env, timeout_segundos, callback_li
         encoding="utf-8",
         errors="replace",
         bufsize=1,
+        start_new_session=(os.name != "nt"),
     )
+
+    def encerrar_processo():
+        if processo.poll() is not None:
+            return
+        try:
+            if os.name != "nt":
+                os.killpg(processo.pid, signal.SIGKILL)
+            else:
+                processo.kill()
+        except ProcessLookupError:
+            pass
+
+    expirou = threading.Event()
+
+    def expirar():
+        if processo.poll() is None:
+            expirou.set()
+            encerrar_processo()
+
+    # O scraper pode travar antes de emitir stdout. O limite também precisa
+    # funcionar nesse caso e encerrar Node/Chromium filhos no Linux.
+    temporizador = threading.Timer(timeout_segundos, expirar)
+    temporizador.daemon = True
+    temporizador.start()
 
     stderr_linhas = []
     thread_stderr = threading.Thread(
@@ -256,8 +283,9 @@ def rodar_scraper_com_progresso(comando, cwd, env, timeout_segundos, callback_li
     inicio = time.monotonic()
     try:
         for linha in processo.stdout:
+            logger.info("%s", linha.rstrip(), extra={"event": "scraper.output", "stream": "stdout"})
             if time.monotonic() - inicio > timeout_segundos:
-                processo.kill()
+                encerrar_processo()
                 processo.wait(timeout=5)
                 raise subprocess.TimeoutExpired(comando, timeout_segundos)
 
@@ -266,13 +294,20 @@ def rodar_scraper_com_progresso(comando, cwd, env, timeout_segundos, callback_li
 
         tempo_restante = max(1, timeout_segundos - (time.monotonic() - inicio))
         returncode = processo.wait(timeout=tempo_restante)
+        if expirou.is_set():
+            raise subprocess.TimeoutExpired(comando, timeout_segundos)
     except subprocess.TimeoutExpired:
-        processo.kill()
+        encerrar_processo()
         processo.wait(timeout=5)
         raise
     finally:
+        temporizador.cancel()
         processo.stdout.close()
         thread_stderr.join(timeout=5)
+        logger.info("Execução do scraper encerrada", extra={
+            "event": "scraper.completed", "returncode": processo.returncode,
+            "duration_ms": round((time.monotonic() - inicio) * 1000),
+        })
 
     return returncode, "".join(stderr_linhas)
 
@@ -311,6 +346,21 @@ def zoom_para_raio(raio_m):
     exige zoom menor pra área caber na janela de busca. 1km→15, 5km→13, 50km→9."""
     import math
     return max(8, min(17, round(15 - math.log2(max(raio_m, 500) / 1000))))
+
+
+def ambiente_scraper():
+    """No Linux, deixe o Playwright usar o Node distribuído com seu driver."""
+    ambiente = os.environ.copy()
+    node_configurado = db.obter_config("node_path") or ambiente.get("PLAYWRIGHT_NODEJS_PATH")
+    if node_configurado:
+        ambiente["PLAYWRIGHT_NODEJS_PATH"] = node_configurado
+    elif os.name == "nt":
+        node_embutido = caminho_recurso("node", "node.exe")
+        ambiente["PLAYWRIGHT_NODEJS_PATH"] = (
+            str(node_embutido) if node_embutido.exists()
+            else r"C:\Program Files\nodejs\node.exe"
+        )
+    return ambiente
 
 
 def _executar_scraper(arquivo_bruto, ambiente, flags_extras=()):
@@ -356,8 +406,8 @@ def _executar_scraper(arquivo_bruto, ambiente, flags_extras=()):
             "ou confira sua conexão com a internet."
         )
     except FileNotFoundError:
-        logger.exception("google-maps-scraper.exe não encontrado")
-        return "O programa google-maps-scraper.exe não foi encontrado na pasta do projeto."
+        logger.exception("executável do scraper ou seu driver não encontrado")
+        return traduzir_erro_scraper("google-maps-scraper not found", 127)
 
     if returncode != 0:
         logger.error("scraper falhou (código %s). stderr: %s", returncode, stderr_completo[-2000:])
@@ -532,16 +582,7 @@ def _rodar_busca_em_background(areas=None):
         pasta_saidas = DIR_DADOS / "saidas"
         pasta_saidas.mkdir(parents=True, exist_ok=True)
 
-        # caminho do Node usado pelo Playwright: pode vir da tabela configuracoes
-        # (chave "node_path"), da variável de ambiente ou do padrão do Windows.
-        node_embutido = caminho_recurso("node", "node.exe")
-        ambiente = os.environ.copy()
-        ambiente["PLAYWRIGHT_NODEJS_PATH"] = (
-            db.obter_config("node_path")
-            or ambiente.get("PLAYWRIGHT_NODEJS_PATH")
-            or (str(node_embutido) if node_embutido.exists() else None)
-            or r"C:\Program Files\nodejs\node.exe"
-        )
+        ambiente = ambiente_scraper()
 
         if areas:
             contagens = _buscar_por_areas(areas, ambiente, data)

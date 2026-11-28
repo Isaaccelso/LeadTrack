@@ -46,6 +46,16 @@ probe.write_text('ok')
 probe.unlink()
 subprocess.run(['uv', 'pip', 'check'], check=True)
 subprocess.run(['google-maps-scraper', '-h'], check=True, capture_output=True, timeout=15)
+import jobs
+ambiente = jobs.ambiente_scraper()
+assert 'PLAYWRIGHT_NODEJS_PATH' not in ambiente, 'Container recebeu Node externo'
+# Inicializa o scraper/driver pelo ambiente REAL do backend, sem depender do Google.
+queries = Path('/data/smoke-empty-queries.txt')
+queries.write_text('')
+scraper = subprocess.run(['google-maps-scraper', '-input', str(queries),
+    '-results', '/data/smoke-empty.csv', '-c', '1', '-exit-on-inactivity', '2s'],
+    env=ambiente, cwd='/data', capture_output=True, text=True, timeout=30)
+assert scraper.returncode == 0, scraper.stdout + scraper.stderr
 chromes = list(Path('/opt/browsers').glob('chromium-*/chrome-linux*/chrome'))
 assert chromes, "Chromium ausente"
 result = subprocess.run([str(chromes[0]), '--headless', '--no-sandbox', '--disable-dev-shm-usage',
@@ -55,8 +65,24 @@ assert 'leadtrack-browser-ok' in result.stdout, "Chromium nao iniciou"
 print('OK: frontend, login, API, banco, permissoes, dependencias, scraper e Chromium')
 '''
 
+if "--live-search" in sys.argv[2:]:
+    checks += r'''
+import app  # configura os mesmos handlers de log da aplicação
+import csv
+Path('/data/queries.txt').write_text('restaurantes em Fortaleza Ceara\n')
+saida = Path('/data/smoke-fortaleza.csv')
+erro = jobs._executar_scraper(saida, jobs.ambiente_scraper(),
+    ('-c', '1', '-depth', '1', '-exit-on-inactivity', '30s'))
+assert erro is None, erro
+with saida.open() as arquivo:
+    empresas = list(csv.DictReader(arquivo))
+assert empresas, 'Busca real nao retornou empresas'
+print(f'OK: busca real em Fortaleza retornou {len(empresas)} empresas')
+'''
+
 try:
-    docker("run", "-d", "--name", name,
+    network = [] if "--live-search" in sys.argv[2:] else ["--network", "none"]
+    docker("run", "-d", "--name", name, *network,
            "-e", "PROSPECCAO_LOGIN=smoke",
            "-e", "PROSPECCAO_SENHA=container-check-only",
            "-e", "PROSPECCAO_SECRET_KEY=container-check-only-secret", image)
@@ -71,6 +97,8 @@ try:
     else:
         raise RuntimeError("Container nao ficou healthy em 120 segundos")
     docker("exec", name, "python", "-c", checks)
+    logs = docker("logs", name, capture_output=True)
+    assert 'servindo em http://' in logs.stdout + logs.stderr, 'Logs de startup ausentes do Docker'
 finally:
     subprocess.run(["docker", "logs", "--tail", "40", name], check=False)
     subprocess.run(["docker", "rm", "-fv", name], check=False)

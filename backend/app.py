@@ -21,6 +21,7 @@ import logging
 import os
 import secrets
 import sqlite3
+import sys
 import webbrowser
 from datetime import timedelta
 from logging.handlers import RotatingFileHandler
@@ -31,6 +32,7 @@ from flask import Flask, abort, jsonify, request, send_from_directory, session
 from werkzeug.exceptions import HTTPException
 
 import paths
+from logging_config import ContainerFormatter
 
 load_dotenv()
 
@@ -44,6 +46,10 @@ _handler_log = RotatingFileHandler(
 )
 _handler_log.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
 logging.getLogger().addHandler(_handler_log)
+# Docker/Dokploy coleta stdout/stderr, não os arquivos do volume.
+_handler_console = logging.StreamHandler(sys.stdout)
+_handler_console.setFormatter(ContainerFormatter())
+logging.getLogger().addHandler(_handler_console)
 # nível configurável via .env: PROSPECCAO_LOG_LEVEL=DEBUG|INFO|WARNING|ERROR
 _nivel_log = os.environ.get("PROSPECCAO_LOG_LEVEL", "INFO").upper()
 logging.getLogger().setLevel(getattr(logging, _nivel_log, logging.INFO))

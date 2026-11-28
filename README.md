@@ -164,7 +164,7 @@ docker build -t leadtrack:verify .
 python scripts/check-container.py leadtrack:verify
 ```
 
-O teste cria um container isolado com dados descartáveis, verifica frontend, login, API, SQLite, escrita no volume, dependências Python, scraper e Chromium, e remove o container ao terminar. A mesma validação roda no GitHub Actions em pushes para `main` e pull requests. A imagem tem healthcheck em `/api/auth/status`.
+O teste cria um container isolado com dados descartáveis, verifica frontend, login, API, SQLite, escrita no volume, dependências Python, scraper e Chromium, e remove o container ao terminar. A validação padrão roda com `--network none`, comprovando que driver e navegadores não precisam ser baixados no startup. Para testar também uma busca real pelo backend: `python scripts/check-container.py leadtrack:verify --live-search`. A mesma validação padrão roda no GitHub Actions em pushes para `main` e pull requests. A imagem tem healthcheck em `/api/auth/status`.
 
 No Dokploy, use o Dockerfile da raiz, branch `main`, porta interna **5000** e volume persistente em **/data**. Configure `PROSPECCAO_LOGIN`, `PROSPECCAO_SENHA` e uma `PROSPECCAO_SECRET_KEY` estável; com HTTPS, use `PROSPECCAO_COOKIE_SECURE=true`. O healthcheck mede disponibilidade; o acesso ao CRM também exige essas credenciais. Chaves de IA e sessões do Instagram são configurações externas, não dependências instaláveis na imagem.
 
@@ -380,3 +380,9 @@ Resumo:
 Feito com foco em resolver um problema real de prospecção. Se ajudou você, considere deixar uma ⭐.
 
 </div>
+
+### Logs e execução Linux no Dokploy
+
+A aplicação e os eventos do scraper são enviados ao stdout em JSON e aparecem em **Logs** no Dokploy (`docker service logs -f leadtrack-uic7vn` via SSH). O arquivo `/data/logs/prospeccao.log` também é mantido com rotação. Falhas incluem stack trace; eventos de conclusão do scraper incluem código de saída e duração.
+
+No Linux, o Playwright usa o Node incluído em `/opt/ms-playwright-go`; não configure caminhos de Windows em `PLAYWRIGHT_NODEJS_PATH` ou na configuração `node_path`. Chromium e driver são instalados no build. `/opt/browsers` permite ao usuário 10001 atualizar os arquivos de controle exigidos pelo instalador idempotente do Playwright, sem baixar navegadores durante a busca. O backend usa `/data` como diretório de trabalho gravável e encerra o grupo de processos do scraper em caso de timeout, incluindo Node e Chromium.

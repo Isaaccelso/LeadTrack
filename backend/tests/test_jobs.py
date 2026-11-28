@@ -66,16 +66,15 @@ def _ler_job(job_id):
 
 class TestTraduzirErroScraper:
     def test_erro_de_driver_playwright(self):
-        # o caso do usuário real: scraper antigo procurando driver que a
-        # Microsoft removeu - a mensagem tem que apontar pra atualização do .exe
+        # Falha de inicialização do driver deve apontar para o runtime Linux.
         msg = jobs.traduzir_erro_scraper("Error: could not install driver", 1)
-        assert "desatualizado" in msg
-        assert "releases" in msg
+        assert "Chromium/Playwright" in msg
+        assert "imagem" in msg
         assert "Places API" in msg
 
     def test_erro_menciona_playwright(self):
         msg = jobs.traduzir_erro_scraper("playwright install failed", 1)
-        assert "navegador interno" in msg
+        assert "Chromium/Playwright" in msg
 
     def test_arquivo_nao_encontrado(self):
         msg = jobs.traduzir_erro_scraper("no such file or directory", 127)
@@ -98,7 +97,7 @@ class TestTraduzirErroScraper:
     def test_case_insensitive(self):
         # a saída do binário pode vir com maiúsculas
         msg = jobs.traduzir_erro_scraper("Could Not Install Driver", 1)
-        assert "navegador interno" in msg
+        assert "Chromium/Playwright" in msg
 
 
 # ---------------------------------------------------------------------------

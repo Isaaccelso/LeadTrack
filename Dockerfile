@@ -53,7 +53,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=scraper-build /usr/local/bin/google-maps-scraper /usr/local/bin/google-maps-scraper
 COPY --from=scraper-build /opt/browsers /opt/browsers
 COPY --from=scraper-build /opt/ms-playwright-go /opt/ms-playwright-go
-RUN chmod -R 755 /opt/browsers /opt/ms-playwright-go
+RUN chmod -R 755 /opt/browsers /opt/ms-playwright-go \
+    && chown -R 10001:10001 /opt/browsers
 
 WORKDIR /app/backend
 COPY backend/pyproject.toml backend/uv.lock ./

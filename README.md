@@ -127,6 +127,8 @@ py -m pip install -r requirements.txt
 copy .env.example .env
 ```
 
+No arquivo `backend/.env`, defina também `PROSPECCAO_LOGIN` e `PROSPECCAO_SENHA` para o login do painel. Gere uma chave aleatória para `PROSPECCAO_SECRET_KEY` com `python -c "import secrets; print(secrets.token_hex(32))"`. Use esses mesmos valores para seu acesso; o sistema não tem cadastro público. Em produção com HTTPS, defina `PROSPECCAO_COOKIE_SECURE=true`. Sem login e senha configurados, o acesso ao CRM fica bloqueado.
+
 Você vai precisar de **ao menos uma** chave de IA gratuita (usada para gerar as mensagens de abordagem e classificar leads do Instagram):
 
 | Provedor | Onde pegar a chave |
@@ -152,7 +154,7 @@ docker compose up --build -d
 
 Abra **http://localhost:5000**. A primeira execução compila o frontend e cria o volume `prospectos-data`, onde ficam o banco SQLite, backups, logs e dados do Instagram. Para parar, use `docker compose down`; os dados continuam no volume. Para apagar também os dados, use `docker compose down --volumes`.
 
-Por segurança, a porta fica disponível apenas na própria máquina. Para liberar em uma interface de rede específica, defina `PROSPECCAO_BIND` ao iniciar o Compose (no PowerShell: `$env:PROSPECCAO_BIND="0.0.0.0"; docker compose up -d`; no Linux/macOS: `PROSPECCAO_BIND=0.0.0.0 docker compose up -d`). Faça isso somente atrás de um proxy com autenticação e HTTPS ou em uma rede confiável, pois o app não possui autenticação própria.
+Por segurança, a porta fica disponível apenas na própria máquina. Para liberar em uma interface de rede específica, defina `PROSPECCAO_BIND` ao iniciar o Compose (no PowerShell: `$env:PROSPECCAO_BIND="0.0.0.0"; docker compose up -d`; no Linux/macOS: `PROSPECCAO_BIND=0.0.0.0 docker compose up -d`). Configure o login no `backend/.env` e use HTTPS por meio de um proxy reverso; nesse caso, defina `PROSPECCAO_COOKIE_SECURE=true`.
 
 No container, as chaves salvas pela interface ficam no banco persistido no volume, porque o cofre de credenciais do Windows não está disponível. Proteja esse volume e os backups como dados sensíveis. O scraper original `gosom/google-maps-scraper` é compilado para Linux durante o build e executado no mesmo container da aplicação. O canal Instagram não depende dele.
 

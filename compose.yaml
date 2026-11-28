@@ -1,6 +1,8 @@
 services:
   prospectos:
     build: .
+    env_file:
+      - ./backend/.env
     ports:
       - "${PROSPECCAO_BIND:-127.0.0.1}:5000:5000"
     volumes:

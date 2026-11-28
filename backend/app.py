@@ -19,13 +19,15 @@ O código está dividido por responsabilidade:
 
 import logging
 import os
+import secrets
 import sqlite3
 import webbrowser
+from datetime import timedelta
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, abort, jsonify, send_from_directory
+from flask import Flask, abort, jsonify, request, send_from_directory, session
 from werkzeug.exceptions import HTTPException
 
 import paths
@@ -58,12 +60,37 @@ import rotas_leads
 import mcp_server
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("PROSPECCAO_SECRET_KEY") or secrets.token_hex(32)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("PROSPECCAO_COOKIE_SECURE", "false").lower() == "true",
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+)
+
+import rotas_auth
+
+app.register_blueprint(rotas_auth.bp)
 app.register_blueprint(rotas_leads.bp)
 app.register_blueprint(mcp_server.bp)
 app.register_blueprint(rotas_instagram.bp)
 app.register_blueprint(rotas_analytics.bp)
 app.register_blueprint(rotas_config.bp)
 app.register_blueprint(rotas_conversa.bp)
+
+
+@app.before_request
+def exigir_login():
+    """Protege a API do CRM; o MCP mantém a autenticação própria por Bearer."""
+    if not request.path.startswith("/api/"):
+        return None
+    if request.path.startswith("/api/auth/") or request.path == "/api/mcp":
+        return None
+    if not rotas_auth._credenciais_configuradas():
+        return jsonify({"erro": "Acesso bloqueado: configure PROSPECCAO_LOGIN e PROSPECCAO_SENHA no arquivo .env."}), 503
+    if not session.get("autenticado"):
+        return jsonify({"erro": "Faça login para continuar."}), 401
+    return None
 
 
 @app.errorhandler(Exception)

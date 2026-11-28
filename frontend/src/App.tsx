@@ -15,11 +15,13 @@ import { InstagramAnalyticsPage } from "@/pages/InstagramAnalyticsPage"
 import { InstagramArquivadosPage } from "@/pages/InstagramArquivadosPage"
 import { ConfiguracoesPage } from "@/pages/ConfiguracoesPage"
 import { DocumentacaoPage } from "@/pages/DocumentacaoPage"
+import { AuthGate } from "@/components/auth/AuthGate"
 
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
+        <AuthGate>
         <BrowserRouter>
           <PaletaComando />
           <Routes>
@@ -36,6 +38,7 @@ export default function App() {
             <Route path="/documentacao" element={<DocumentacaoPage />} />
           </Routes>
         </BrowserRouter>
+        </AuthGate>
         <Toaster position="bottom-right" richColors />
       </TooltipProvider>
     </QueryClientProvider>

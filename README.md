@@ -144,6 +144,30 @@ Tem duas formas de configurar, escolha a que for mais fácil pra você:
 
 > Se você configurar dos dois jeitos, o que estiver salvo pela interface tem prioridade sobre o `.env`.
 
+### Dependências reproduzíveis e validação do deploy
+
+As dependências diretas ficam em `backend/pyproject.toml`; `backend/uv.lock` trava também as dependências indiretas e seus hashes. O Docker usa uv 0.13.8 e `uv sync --locked --no-dev`: um lock desatualizado interrompe o build. Python e o estágio do scraper usam Debian Trixie para compartilhar a mesma base de bibliotecas do Chromium.
+
+Para adicionar ou atualizar uma dependência, instale uv (`py -m pip install uv==0.13.8`) e execute na raiz:
+
+```sh
+uv add --project backend nome-do-pacote
+uv export --project backend --frozen --no-dev --format requirements-txt --output-file backend/requirements.txt --quiet
+```
+
+Versione `pyproject.toml`, `uv.lock` e o `requirements.txt` gerado juntos. Não edite o arquivo exportado manualmente. Para desenvolver e executar testes: `uv sync --project backend --locked` e `cd backend && uv run --locked pytest`.
+
+Antes de publicar, valide a imagem final em uma máquina com Docker:
+
+```sh
+docker build -t leadtrack:verify .
+python scripts/check-container.py leadtrack:verify
+```
+
+O teste cria um container isolado com dados descartáveis, verifica frontend, login, API, SQLite, escrita no volume, dependências Python, scraper e Chromium, e remove o container ao terminar. A mesma validação roda no GitHub Actions em pushes para `main` e pull requests. A imagem tem healthcheck em `/api/auth/status`.
+
+No Dokploy, use o Dockerfile da raiz, branch `main`, porta interna **5000** e volume persistente em **/data**. Configure `PROSPECCAO_LOGIN`, `PROSPECCAO_SENHA` e uma `PROSPECCAO_SECRET_KEY` estável; com HTTPS, use `PROSPECCAO_COOKIE_SECURE=true`. O healthcheck mede disponibilidade; o acesso ao CRM também exige essas credenciais. Chaves de IA e sessões do Instagram são configurações externas, não dependências instaláveis na imagem.
+
 ### Rodar com Docker
 
 Com Docker Engine e o plugin Docker Compose instalados, na raiz do projeto execute:

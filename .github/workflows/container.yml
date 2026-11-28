@@ -1,0 +1,25 @@
+name: Container
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.8"
+      - name: Validate dependency lock
+        run: uv lock --project backend --check
+      - name: Check generated pip compatibility file
+        run: |
+          uv export --project backend --frozen --no-dev --format requirements-txt --output-file backend/requirements.txt --quiet
+          git diff --exit-code -- backend/requirements.txt
+      - name: Build production image
+        run: docker build --progress=plain -t leadtrack:verify .
+      - name: Check production container
+        run: python scripts/check-container.py leadtrack:verify

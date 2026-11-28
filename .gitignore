@@ -3,6 +3,7 @@ logs/
 .DS_Store
 # proteção extra: nenhum .env em nenhuma pasta deve entrar no repositório
 .env
+**/.venv/
 # artefatos de ferramentas de navegador/screenshot usados no desenvolvimento
 .playwright-mcp/
 

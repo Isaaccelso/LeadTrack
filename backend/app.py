@@ -1,10 +1,4 @@
-"""
-API do CRM local da ferramenta de prospecção.
-
-Uso:
-    py app.py
-A API sobe em http://localhost:5000. A interface (React) roda em
-http://localhost:5173 - use o iniciar.bat na raiz pra subir os dois juntos.
+"""API Flask do LeadTrack, servida pelo container Linux na porta 5000.
 
 O código está dividido por responsabilidade:
     rotas_leads.py      - CRM dos leads do Google Maps + disparo da busca
@@ -22,7 +16,6 @@ import os
 import secrets
 import sqlite3
 import sys
-import webbrowser
 from datetime import timedelta
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -126,7 +119,7 @@ def servir_frontend(caminho):
         abort(404)  # rota de API inexistente não deve devolver HTML
     if not DIR_FRONTEND_DIST.exists():
         return (
-            jsonify({"erro": "Interface não encontrada. Em dev, use http://localhost:5173 (iniciar.bat)."}),
+            jsonify({"erro": "Interface não encontrada na imagem. Reconstrua o container para incluí-la."}),
             404,
         )
     if (DIR_FRONTEND_DIST / caminho).is_file():

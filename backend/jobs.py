@@ -22,11 +22,11 @@ from pathlib import Path
 import db
 import ia
 import processar
-from paths import DIR_DADOS, DIR_RECURSOS, caminho_recurso
+from paths import DIR_DADOS, DIR_RECURSOS
 
 logger = logging.getLogger(__name__)
 
-# recursos read-only (código do instagram, scraper .exe) ficam junto do app;
+# recursos read-only (código do Instagram) ficam junto do app;
 # tudo que os jobs ESCREVEM (queries.txt, saidas/) vai pra área de dados
 APP_DIR = DIR_RECURSOS
 PASTA_INSTAGRAM = DIR_RECURSOS / "instagram"
@@ -213,8 +213,8 @@ def traduzir_erro_scraper(stderr, returncode):
         )
     if "no such file" in texto or "not found" in texto:
         return (
-            "O programa google-maps-scraper não foi encontrado. No Windows, coloque "
-            "google-maps-scraper.exe na pasta backend; no Docker, reconstrua a imagem."
+            "O google-maps-scraper não foi encontrado na imagem Docker. Reconstrua a imagem "
+            "e tente novamente."
         )
     if "deadline exceeded" in texto or "timeout" in texto:
         return "A busca no Google Maps demorou demais e foi interrompida. Tente de novo."
@@ -247,26 +247,45 @@ def rodar_scraper_com_progresso(comando, cwd, env, timeout_segundos, callback_li
         encoding="utf-8",
         errors="replace",
         bufsize=1,
-        start_new_session=(os.name != "nt"),
+        start_new_session=True,
     )
 
+    lock_encerramento = threading.Lock()
+
     def encerrar_processo():
-        if processo.poll() is not None:
-            return
-        try:
-            if os.name != "nt":
+        # O scraper inicia Node e Chromium como filhos. Encerrar só o processo
+        # principal pode deixá-los órfãos segurando os pipes abertos.
+        with lock_encerramento:
+            try:
+                os.killpg(processo.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                return
+
+            limite_graceful = time.monotonic() + 2
+            while time.monotonic() < limite_graceful:
+                processo.poll()  # reap the group leader when it exits
+                try:
+                    os.killpg(processo.pid, 0)
+                except ProcessLookupError:
+                    return
+                time.sleep(0.05)
+
+            # Kill descendants that did not exit with the scraper, even if the
+            # group leader already handled SIGTERM and exited.
+            try:
                 os.killpg(processo.pid, signal.SIGKILL)
-            else:
-                processo.kill()
-        except ProcessLookupError:
-            pass
+            except ProcessLookupError:
+                pass
+            try:
+                processo.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
 
     expirou = threading.Event()
 
     def expirar():
-        if processo.poll() is None:
-            expirou.set()
-            encerrar_processo()
+        expirou.set()
+        encerrar_processo()
 
     # O scraper pode travar antes de emitir stdout. O limite também precisa
     # funcionar nesse caso e encerrar Node/Chromium filhos no Linux.
@@ -349,17 +368,11 @@ def zoom_para_raio(raio_m):
 
 
 def ambiente_scraper():
-    """No Linux, deixe o Playwright usar o Node distribuído com seu driver."""
+    """Use o Node.js empacotado com o driver Playwright da imagem."""
     ambiente = os.environ.copy()
-    node_configurado = db.obter_config("node_path") or ambiente.get("PLAYWRIGHT_NODEJS_PATH")
-    if node_configurado:
-        ambiente["PLAYWRIGHT_NODEJS_PATH"] = node_configurado
-    elif os.name == "nt":
-        node_embutido = caminho_recurso("node", "node.exe")
-        ambiente["PLAYWRIGHT_NODEJS_PATH"] = (
-            str(node_embutido) if node_embutido.exists()
-            else r"C:\Program Files\nodejs\node.exe"
-        )
+    # Remove a configuração antiga para evitar que ela desvie do driver da
+    # imagem e tente usar um Node instalado fora do container.
+    ambiente.pop("PLAYWRIGHT_NODEJS_PATH", None)
     return ambiente
 
 
@@ -371,8 +384,6 @@ def _executar_scraper(arquivo_bruto, ambiente, flags_extras=()):
         Path(binario_configurado) if binario_configurado
         else shutil.which("google-maps-scraper")
     )
-    if not binario_scraper and os.name == "nt":
-        binario_scraper = caminho_recurso("google-maps-scraper.exe")
     if not binario_scraper:
         return traduzir_erro_scraper("google-maps-scraper not found", 127)
 

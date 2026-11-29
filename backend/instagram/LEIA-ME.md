@@ -1,63 +1,13 @@
-# Prospecção via comentários do Instagram
+# Canal Instagram
 
-Canal complementar ao scraper do Google Maps: em vez de raspar listagens
-passivas, aqui a gente raspa comentários de posts em nichos-alvo (ex.: um
-vídeo direcionado a advogados) para achar gente que comentou demonstrando
-interesse ou se identificando como dono de negócio.
+O canal Instagram é operado pelo painel web e executado pelo container Linux do LeadTrack. Acesse Configurações → Conta do Instagram para autenticar a conta, incluindo o código 2FA quando solicitado. A senha é usada para criar a sessão e não é mantida pelo formulário.
 
-## Como funciona
+A sessão autenticada é utilizada para ler comentários de posts e enriquecer perfis. A automação usa uma conta pessoal e pode provocar checkpoint ou bloqueio temporário ou permanente. Use uma conta secundária, opere com moderação e nunca compartilhe arquivos de sessão.
 
-1. **`login.py`** — faz login uma vez e salva a sessão.
-2. **`raspar_comentarios.py`** — recebe a URL de um post e extrai todos os
-   comentários (username + texto). Passo rápido e leve.
-3. **`enriquecer_perfis.py`** — recebe o JSON gerado no passo anterior e,
-   para cada autor único, busca se o perfil é público, a bio e o número de
-   seguidores. Passo mais lento e mais arriscado para a conta — use com
-   moderação.
-4. Cole o JSON enriquecido no prompt de `prospeccao/prompts/analisar_leads_instagram.md`
-   junto com o Claude para filtrar e ranquear os melhores leads.
+O estado do Instagram deve permanecer no volume persistente do serviço. Faça backup do volume junto com o banco e restrinja o acesso aos backups, pois eles podem conter dados de sessão.
 
-## Nota técnica (2026-07-07)
+Os scripts de apoio desta pasta fazem parte do código do backend. Para operações de manutenção, execute-os dentro do container em execução, por exemplo:
 
-A primeira versão desta pasta usava a biblioteca `instaloader`, mas o
-Instagram descontinuou a consulta GraphQL que ela usa para buscar posts
-(erro `"Fetching Post metadata failed"`, problema conhecido e ainda sem
-correção — [issues abertas no GitHub oficial](https://github.com/instaloader/instaloader/issues)).
-Migramos para `instagrapi`, que usa a API privada mobile do Instagram (mais
-estável nesse ponto) e está ativamente mantida.
+    docker compose exec prospectos python instagram/login.py SEU_USUARIO
 
-## Configuração inicial (só precisa fazer uma vez)
-
-```powershell
-py instagram\login.py SEU_USUARIO
-```
-
-Isso vai pedir sua senha (não aparece nada na tela ao digitar, é normal) e,
-se o Instagram pedir, um código de verificação (2FA) — o próprio script
-pergunta na hora. Ao final, salva a sessão em `instagram/sessao/session-SEU_USUARIO.json`.
-
-Se em algum momento os outros scripts reclamarem de sessão expirada, é só
-rodar esse login de novo.
-
-## Uso do dia a dia
-
-```powershell
-# 1. Extrair comentários de um post
-py instagram\raspar_comentarios.py https://www.instagram.com/p/XXXXXXXXX/
-
-# 2. Enriquecer os perfis que comentaram (público/privado, bio, seguidores)
-py instagram\enriquecer_perfis.py instagram\comentarios\post_123456789_20260707_103000.json
-```
-
-Os arquivos gerados ficam em `instagram/comentarios/` (não vão pro git).
-
-## Cuidados importantes
-
-- **Use sua conta pessoal com moderação.** Rodar isso o dia todo em loop é
-  o que mais aumenta o risco de checkpoint/banimento. Trate como uma
-  ferramenta de uso pontual, não de scraping em massa.
-- **`enriquecer_perfis.py` é o passo mais arriscado** — ele faz uma consulta
-  extra por autor único que comentou. Prefira rodá-lo só depois de já ter
-  olhado os comentários brutos e descartado manualmente o que é óbvio spam.
-- Perfis com `is_private: true` não podem receber DM — são descartados
-  automaticamente na etapa de análise com o Claude.
+Prefira o login pelo painel, que conduz a autenticação e a verificação de dois fatores pela interface.

@@ -19,7 +19,7 @@ num CRM visual — do primeiro contato ao fechamento.
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
 ![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
-![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Docker-0078D6?logo=docker&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-Docker%20%7C%20Linux-0078D6?logo=docker&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 [![GitHub stars](https://img.shields.io/github/stars/nando0x/ProspectOS?style=social)](https://github.com/nando0x/ProspectOS)
@@ -78,8 +78,8 @@ Leia isto com atenção antes de rodar qualquer coisa:
 - 🔧 **Sem garantia de funcionamento contínuo.** Instagram e Google mudam suas proteções com frequência. Se algo parar de funcionar, é provavelmente por isso.
 - 🚫 **Sem afiliação** com Google, Meta/Instagram, nem com os projetos de terceiros usados (`gosom/google-maps-scraper`, `instagrapi`).
 - 📄 Fornecido **"como está"**, sem garantias. Veja [`LICENSE`](LICENSE) (MIT).
-- 🪟 **Desenvolvimento local no Windows.** O atalho `iniciar.bat` é uma conveniência de desenvolvimento.
-- 🐳 **VPS Linux:** o Docker compila o frontend e o scraper original para Linux, instala o Chromium/Playwright e executa tudo no mesmo container.
+- 🐳 **Execução em container Linux.** O painel é acessado pelo navegador em qualquer sistema operacional.
+- 🐳 **Dokploy:** o Docker compila o frontend e o scraper, instala Chromium/Playwright e executa a aplicação em um container Linux.
 
 ---
 
@@ -100,149 +100,83 @@ Leia isto com atenção antes de rodar qualquer coisa:
 | 📊 **CRM visual + Kanban** | Funil de status com histórico, drag-and-drop, tags, observações e follow-up com cadência crescente (+3/+5/+7 dias) |
 | 📈 **Analytics** | Funil de conversão e desempenho por nicho, para os dois canais separados e combinados |
 | 🧰 **Produtividade** | Filtros (inclusive por situação do site), histórico de buscas, busca global (Ctrl+K), exportação CSV, ações em lote, tema claro/escuro |
-| 🔐 **Segurança** | Chaves de API guardadas no cofre de credenciais do sistema (Windows/DPAPI), nunca em texto puro |
+| 🔐 **Segurança** | As configurações do painel ficam no banco persistido pelo volume Docker |
 
 ---
 
 ## 🚀 Quickstart
 
-### Pré-requisitos
+### Requisitos
 
-- [Python 3.11+](https://www.python.org/downloads/)
-- [Node.js 20+](https://nodejs.org/)
-- Windows para a execução nativa, ou Docker Engine + Docker Compose para rodar a interface e a API em Linux
+- Docker Engine e Docker Compose
+- Um navegador moderno; o painel pode ser acessado em qualquer sistema operacional
 
-### 1. Clone o repositório
+### Instalação com Docker Compose
 
-```powershell
-git clone https://github.com/nando0x/ProspectOS.git
-cd ProspectOS
-```
+Clone o repositório e entre na pasta do projeto:
 
-### 2. Configure o backend
+    git clone https://github.com/Isaaccelso/LeadTrack.git
+    cd LeadTrack
 
-```powershell
-cd backend
-py -m pip install -r requirements.txt
-copy .env.example .env
-```
+Configure o acesso ao painel e a chave de sessão antes de iniciar:
 
-No arquivo `backend/.env`, defina também `PROSPECCAO_LOGIN` e `PROSPECCAO_SENHA` para o login do painel. Gere uma chave aleatória para `PROSPECCAO_SECRET_KEY` com `python -c "import secrets; print(secrets.token_hex(32))"`. Use esses mesmos valores para seu acesso; o sistema não tem cadastro público. Em produção com HTTPS, defina `PROSPECCAO_COOKIE_SECURE=true`. Sem login e senha configurados, o acesso ao CRM fica bloqueado.
+    cp backend/.env.example backend/.env
 
-Você vai precisar de **ao menos uma** chave de IA gratuita (usada para gerar as mensagens de abordagem e classificar leads do Instagram):
+Edite backend/.env e defina PROSPECCAO_LOGIN, PROSPECCAO_SENHA e uma PROSPECCAO_SECRET_KEY aleatória e estável (gere uma com docker run --rm python:3.11-slim python -c "import secrets; print(secrets.token_hex(32))"). Em produção com HTTPS, use PROSPECCAO_COOKIE_SECURE=true. Configure pelo menos uma chave de IA para gerar mensagens e classificar leads (Gemini, Groq ou NVIDIA); elas também podem ser definidas em Configurações depois que o painel iniciar.
 
-| Provedor | Onde pegar a chave |
-|---|---|
-| Gemini | https://aistudio.google.com/apikey |
-| Groq | https://console.groq.com/keys |
-| NVIDIA Build | https://build.nvidia.com |
+Construa e inicie a aplicação:
 
-Tem duas formas de configurar, escolha a que for mais fácil pra você:
+    docker compose up --build -d
 
-- **Pela interface do sistema (mais fácil):** depois de rodar o projeto (veja o passo 6), acesse **Configurações** no menu e cole a chave direto lá. Fica guardada com segurança no cofre de credenciais do sistema (nunca em texto puro), sem precisar mexer em nenhum arquivo nem reiniciar o servidor.
-- **Editando o `.env` manualmente:** abra o arquivo `backend/.env` num editor de texto e preencha o valor da chave correspondente (`GEMINI_API_KEY`, `GROQ_API_KEY` ou `NVIDIA_API_KEY`).
+Abra http://localhost:5000 e entre com o login configurado. O Compose cria o volume prospectos-data, montado em /data, para manter o banco, backups, logs e sessões entre recriações do container. Para parar sem remover dados, execute docker compose down. Não use docker compose down --volumes se quiser preservar seus dados.
 
-> Se você configurar dos dois jeitos, o que estiver salvo pela interface tem prioridade sobre o `.env`.
+### Atualização pelo Docker Compose
 
-### Dependências reproduzíveis e validação do deploy
+Baixe as alterações e reconstrua a imagem mantendo o volume:
 
-As dependências diretas ficam em `backend/pyproject.toml`; `backend/uv.lock` trava também as dependências indiretas e seus hashes. O Docker usa uv 0.13.8 e `uv sync --locked --no-dev`: um lock desatualizado interrompe o build. Python e o estágio do scraper usam Debian Trixie para compartilhar a mesma base de bibliotecas do Chromium.
+    git pull
+    docker compose up --build -d
 
-Para adicionar ou atualizar uma dependência, instale uv (`py -m pip install uv==0.13.8`) e execute na raiz:
+O volume prospectos-data não é removido por esses comandos.
 
-```sh
-uv add --project backend nome-do-pacote
-uv export --project backend --frozen --no-dev --format requirements-txt --output-file backend/requirements.txt --quiet
-```
+### Instalação no Dokploy
 
-Versione `pyproject.toml`, `uv.lock` e o `requirements.txt` gerado juntos. Não edite o arquivo exportado manualmente. Para desenvolver e executar testes: `uv sync --project backend --locked` e `cd backend && uv run --locked pytest`.
+Crie um serviço Docker Compose apontando para o repositório e a branch desejada. Use o Dockerfile da raiz, exponha a porta interna 5000 e monte um volume persistente em /data. Configure PROSPECCAO_LOGIN, PROSPECCAO_SENHA e uma PROSPECCAO_SECRET_KEY estável como variáveis do serviço. Com domínio HTTPS, defina PROSPECCAO_COOKIE_SECURE=true. O healthcheck da imagem consulta /api/auth/status.
 
-Antes de publicar, valide a imagem final em uma máquina com Docker:
+Antes de publicar uma atualização, faça backup do volume persistente. Mantenha as mesmas credenciais e a mesma chave de sessão durante atualizações e recriações.
 
-```sh
-docker build -t leadtrack:verify .
-python scripts/check-container.py leadtrack:verify
-```
+### Dependências reproduzíveis e validação
 
-O teste cria um container isolado com dados descartáveis, verifica frontend, login, API, SQLite, escrita no volume, dependências Python, scraper e Chromium, e remove o container ao terminar. A validação padrão roda com `--network none`, comprovando que driver e navegadores não precisam ser baixados no startup. Para testar também uma busca real pelo backend: `python scripts/check-container.py leadtrack:verify --live-search`. A mesma validação padrão roda no GitHub Actions em pushes para `main` e pull requests. A imagem tem healthcheck em `/api/auth/status`.
+As dependências Python ficam em backend/pyproject.toml e backend/uv.lock. O Docker usa uv 0.13.8 e instala somente as dependências de produção. Uma alteração no manifesto sem atualização do lockfile interrompe o build.
 
-No Dokploy, use o Dockerfile da raiz, branch `main`, porta interna **5000** e volume persistente em **/data**. Configure `PROSPECCAO_LOGIN`, `PROSPECCAO_SENHA` e uma `PROSPECCAO_SECRET_KEY` estável; com HTTPS, use `PROSPECCAO_COOKIE_SECURE=true`. O healthcheck mede disponibilidade; o acesso ao CRM também exige essas credenciais. Chaves de IA e sessões do Instagram são configurações externas, não dependências instaláveis na imagem.
+Para atualizar dependências durante o desenvolvimento, use uv e versione juntos pyproject.toml, uv.lock e requirements.txt:
 
-### Rodar com Docker
+    python -m pip install uv==0.13.8
+    uv add --project backend nome-do-pacote
+    uv export --project backend --frozen --no-dev --format requirements-txt --output-file backend/requirements.txt --quiet
 
-Com Docker Engine e o plugin Docker Compose instalados, na raiz do projeto execute:
+Os testes automatizados e a construção Linux da imagem são validados pelo GitHub Actions em pull requests. Para reproduzir a validação localmente em Linux:
 
-```sh
-docker compose up --build -d
-```
+    uv sync --project backend --locked
+    cd backend
+    uv run --locked pytest
+    cd ../frontend
+    npm ci
+    npm run build
+    npm run lint
+    cd ..
+    docker build -t leadtrack:verify .
+    python scripts/check-container.py leadtrack:verify
 
-Abra **http://localhost:5000**. A primeira execução compila o frontend e cria o volume `prospectos-data`, onde ficam o banco SQLite, backups, logs e dados do Instagram. Para parar, use `docker compose down`; os dados continuam no volume. Para apagar também os dados, use `docker compose down --volumes`.
+A verificação do container usa dados descartáveis e uma rede isolada por padrão. Uma busca real pode ser verificada com a opção --live-search, quando houver acesso autorizado aos serviços externos.
 
-Por segurança, a porta fica disponível apenas na própria máquina. Para liberar em uma interface de rede específica, defina `PROSPECCAO_BIND` ao iniciar o Compose (no PowerShell: `$env:PROSPECCAO_BIND="0.0.0.0"; docker compose up -d`; no Linux/macOS: `PROSPECCAO_BIND=0.0.0.0 docker compose up -d`). Configure o login no `backend/.env` e use HTTPS por meio de um proxy reverso; nesse caso, defina `PROSPECCAO_COOKIE_SECURE=true`.
+### Scraper do Google Maps
 
-No container, as chaves salvas pela interface ficam no banco persistido no volume, porque o cofre de credenciais do Windows não está disponível. Proteja esse volume e os backups como dados sensíveis. O scraper original `gosom/google-maps-scraper` é compilado para Linux durante o build e executado no mesmo container da aplicação. O canal Instagram não depende dele.
+A imagem compila uma versão fixada do projeto original gosom/google-maps-scraper para Linux e inclui Chromium e Playwright. Nenhum executável ou navegador precisa ser baixado durante a captura. A Google Places API continua disponível como fonte alternativa opcional em Configurações → Fonte de dados.
 
-> 💡 **Opcional — Google PageSpeed:** para incluir a nota oficial de desempenho do Google no diagnóstico em PDF, adicione uma chave do [PageSpeed Insights](https://developers.google.com/speed/docs/insights/v5/get-started) em Configurações. É gratuita e funciona sem chave para uso leve.
+### Instagram
 
-> 💡 **Recomendado — Seu perfil:** ainda em Configurações, preencha "Seu perfil" (nome e o que você faz). As mensagens geradas por IA saem assinadas e na sua voz, em vez de genéricas.
-
-### 3. Scraper do Google Maps
-
-No Docker, não é necessário baixar executáveis: a imagem compila o projeto original [gosom/google-maps-scraper](https://github.com/gosom/google-maps-scraper) para Linux e inclui Chromium e Playwright. Para atualizar a versão, altere o `SCRAPER_REF` no `Dockerfile` e reconstrua a imagem. A Google Places API continua disponível como fonte alternativa opcional em **Configurações → Fonte de dados**.
-
-Na execução nativa no Windows, o backend ainda aceita `backend/google-maps-scraper.exe`.
-
-### 4. Faça login no Instagram (só se for usar esse canal)
-
-O canal Instagram não usa a API oficial: ele automatiza sua **própria conta pessoal** (via `instagrapi`) para ler comentários e perfis, exatamente como se você estivesse navegando manualmente. Por isso, antes de usar esse canal pela primeira vez, é preciso logar uma única vez pelo terminal:
-
-```powershell
-cd backend
-py instagram\login.py SEU_USUARIO
-```
-
-O que acontece ao rodar isso:
-
-1. O terminal pede sua **senha do Instagram** (a digitação fica invisível na tela, isso é normal, é assim que o `getpass` funciona).
-2. Se sua conta tiver **verificação em duas etapas (2FA)** ativada, o terminal vai pausar e pedir o código que chegar no seu celular ou app autenticador.
-3. Se o login der certo, aparece a mensagem `Login feito com sucesso` e é criado um arquivo em `backend/instagram/sessao/session-SEU_USUARIO.json`. Esse arquivo guarda sua sessão logada, então você **não precisa repetir esse passo toda vez**, só quando a sessão expirar.
-
-> ⚠️ **Este é o passo de maior risco do projeto.** Como é sua conta pessoal fazendo essa automação, o Instagram pode detectar o comportamento como suspeito e aplicar um checkpoint de segurança ou banimento temporário/permanente. Recomendado: use uma **conta secundária**, criada só para isso, nunca a sua conta principal. Veja `backend/instagram/LEIA-ME.md` para mais contexto.
->
-> Não existe forma de "testar" ou simular esse login sem uma conta real do Instagram. Não pule este passo se você não pretende usar o canal Instagram, ele é totalmente independente do canal Google Maps.
-
-### 5. Configure o frontend
-
-```powershell
-cd ../frontend
-npm install
-```
-
-### 6. Rode tudo
-
-Use o atalho que sobe backend + frontend juntos e abre o navegador automaticamente:
-
-```powershell
-cd ..
-iniciar.bat
-```
-
-Ou manualmente, em dois terminais:
-
-```powershell
-# Terminal 1: backend
-cd backend
-py app.py
-
-# Terminal 2: frontend
-cd frontend
-npm run dev
-```
-
-Acesse **http://localhost:5173** 🎉
-
----
-
+Acesse Configurações → Conta do Instagram no painel para iniciar a sessão. A senha é usada para autenticar e não é mantida pelo formulário; se a conta pedir verificação, informe o código 2FA na própria tela. A sessão autenticada é usada pelo canal de comentários e perfis. Consulte backend/instagram/LEIA-ME.md para os cuidados de segurança.
 ## 🛠️ Uso no dia a dia
 
 **Canal Google Maps:**
@@ -269,13 +203,6 @@ enriquece o perfil de cada autor e classifica a prioridade com IA
 
 > 💡 Aperte **Ctrl+K** de qualquer lugar para achar um lead pelo nome ou pular para uma tela.
 
-**Quer usar sem interface visual?** O fluxo antigo de linha de comando continua funcionando:
-```powershell
-cd backend
-.\buscar.ps1
-py processar.py
-```
-
 ---
 
 ## 🧱 Stack
@@ -297,7 +224,6 @@ py processar.py
 
 ```
 ProspectOS/
-├── iniciar.bat              # sobe backend + frontend juntos
 ├── backend/
 │   ├── app.py                # monta o Flask e registra os blueprints
 │   ├── rotas_*.py            # rotas por domínio (leads, instagram, analytics, config)
@@ -326,29 +252,23 @@ ProspectOS/
 - **Dois canais, uma experiência.** Google Maps e Instagram têm fluxos de dados bem diferentes, mas o produto final (funil, tags, follow-up, IA) é espelhado nos dois. O que funciona num canal deveria funcionar igual no outro.
 - **IA com fallback, nunca bloqueante.** Toda geração de texto por IA tenta múltiplos provedores gratuitos em sequência antes de desistir, porque depender de uma única API gratuita é assumir que ela vai falhar (cota, instabilidade) em algum momento.
 - **Honestidade sobre os riscos.** Scraping e automação de contas pessoais têm risco real de banimento/bloqueio. O projeto não esconde isso em letra miúda: os avisos ficam no topo do README, não no rodapé.
-- **Simples de rodar localmente.** Sem Docker, sem infraestrutura complexa, só Python, Node e SQLite. A barreira de entrada pra testar o projeto deveria ser a menor possível.
+- **Simples de operar.** Docker Compose padroniza a instalação e as atualizações; o painel funciona no navegador em qualquer sistema operacional.
 
 ---
 
 ## ❓ Perguntas comuns
 
 **Quero apagar tudo e começar do zero.**
-Feche o backend, apague `backend/leads.db` e rode de novo (recria o banco vazio). Há backup automático em `backend/backups/`.
+Pare o serviço, faça uma cópia do volume prospectos-data se quiser guardar os dados e só então remova o volume. A remoção do volume apaga banco, sessões, backups e demais dados da aplicação.
 
-**Quero rodar os testes automatizados.**
-```powershell
-cd backend
-py -m pytest
-```
+**Como acompanho os logs?**
+Use docker compose logs -f prospectos. Em Dokploy, consulte os logs do serviço. A aplicação também mantém logs com rotação dentro de /data/logs.
 
-**O canal Instagram não depende do `google-maps-scraper.exe`?**
-Não. Os dois canais são independentes. Falta de um não trava o outro.
+**O canal Instagram depende do scraper do Google Maps?**
+Não. Os canais são independentes; o login do Instagram é feito em Configurações no painel.
 
-**Minha conta do Instagram foi bloqueada, e agora?**
-Rode `py instagram\login.py SEU_USUARIO` de novo. Veja `backend/instagram/LEIA-ME.md` para mais contexto sobre esse risco.
-
----
-
+**Minha conta do Instagram perdeu a sessão.**
+Entre novamente em Configurações → Conta do Instagram. Veja backend/instagram/LEIA-ME.md para os cuidados com sessões e automação.
 ## 🤝 Contribuindo
 
 Contribuições são bem-vindas! Este é um projeto mantido nas horas vagas, então o processo é leve. Veja o guia completo em **[CONTRIBUTING.md](CONTRIBUTING.md)** — setup de dev, como rodar os testes e as convenções de código.
@@ -381,8 +301,8 @@ Feito com foco em resolver um problema real de prospecção. Se ajudou você, co
 
 </div>
 
-### Logs e execução Linux no Dokploy
+### Logs e execução no Dokploy
 
-A aplicação e os eventos do scraper são enviados ao stdout em JSON e aparecem em **Logs** no Dokploy (`docker service logs -f leadtrack-uic7vn` via SSH). O arquivo `/data/logs/prospeccao.log` também é mantido com rotação. Falhas incluem stack trace; eventos de conclusão do scraper incluem código de saída e duração.
+A aplicação e os eventos do scraper são enviados ao stdout em JSON e aparecem nos logs do serviço no Dokploy. O arquivo /data/logs/prospeccao.log também é mantido com rotação. Falhas incluem stack trace; eventos de conclusão do scraper incluem código de saída e duração.
 
-No Linux, o Playwright usa o Node incluído em `/opt/ms-playwright-go`; não configure caminhos de Windows em `PLAYWRIGHT_NODEJS_PATH` ou na configuração `node_path`. Chromium e driver são instalados no build. `/opt/browsers` permite ao usuário 10001 atualizar os arquivos de controle exigidos pelo instalador idempotente do Playwright, sem baixar navegadores durante a busca. O backend usa `/data` como diretório de trabalho gravável e encerra o grupo de processos do scraper em caso de timeout, incluindo Node e Chromium.
+O Playwright usa o Node, Chromium e driver instalados durante o build da imagem.

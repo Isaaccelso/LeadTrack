@@ -24,10 +24,10 @@ export function GoogleMapsDoc() {
         background e mostra o progresso ao vivo.
       </DocP>
       <DocCallout variante="warning">
-        A busca usa o projeto original <DocCode>gosom/google-maps-scraper</DocCode>,
-        compilado para Linux durante a criação da imagem Docker e executado no
-        mesmo container do ProspectOS. Em execução nativa no Windows, coloque
-        <DocCode>google-maps-scraper.exe</DocCode> na pasta do backend.
+        A busca usa o projeto original{" "}
+        <DocCode>gosom/google-maps-scraper</DocCode>, compilado para Linux
+        durante a criação da imagem Docker e executado no mesmo container do
+        LeadTrack.
       </DocCallout>
 
       <DocH2>Dupla checagem de "sem site"</DocH2>

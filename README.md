@@ -174,6 +174,22 @@ A verificação do container usa dados descartáveis e uma rede isolada por padr
 
 A imagem compila uma versão fixada do projeto original gosom/google-maps-scraper para Linux e inclui Chromium e Playwright. Nenhum executável ou navegador precisa ser baixado durante a captura. A Google Places API continua disponível como fonte alternativa opcional em Configurações → Fonte de dados.
 
+### Configuração de captura
+
+Defina estas variáveis em backend/.env no Docker Compose ou no ambiente do serviço Dokploy. Elas são validadas na inicialização, aplicadas às buscas textuais e geográficas e registradas nos logs sem incluir URLs ou credenciais de proxy.
+
+| Variável | Padrão | Limite ou formato |
+|---|---:|---|
+| GOSOM_CONCURRENCY | 4 | 1 a 32 workers |
+| GOSOM_DEPTH | 10 | 1 a 100 |
+| GOSOM_LANG | pt | Código como pt ou pt-BR |
+| GOSOM_TIMEOUT | 900 | Segundos, de 1 a 86400 |
+| GOSOM_INACTIVITY | 3m | Duração Go positiva, até o timeout |
+| GOSOM_FAST_MODE | false | true ou false |
+| GOSOM_EMAIL | false | true ou false |
+
+Cada worker aumenta o consumo de CPU e memória do Chromium. Em VPS limitada, comece com 1 ou 2 workers e aumente gradualmente enquanto acompanha memória e logs. Aumentar a profundidade também amplia o tempo de busca. O modo rápido usa uma busca geográfica e retorna um conjunto diferente de campos; ele não pode ser combinado com extração de e-mails. A extração de e-mails visita sites e pode aumentar a duração. Proxies e parâmetros de localização continuam disponíveis nas configurações e na busca por mapa.
+
 ### Instagram
 
 Acesse Configurações → Conta do Instagram no painel para iniciar a sessão. A senha é usada para autenticar e não é mantida pelo formulário; se a conta pedir verificação, informe o código 2FA na própria tela. A sessão autenticada é usada pelo canal de comentários e perfis. Consulte backend/instagram/LEIA-ME.md para os cuidados de segurança.

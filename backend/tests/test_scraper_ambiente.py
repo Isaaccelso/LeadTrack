@@ -1,38 +1,64 @@
-"""Regressão: o container Linux não pode receber um executável Windows."""
+"""Regressões do runtime Linux empacotado na imagem Docker."""
 
 import sys
 import subprocess
 import time
 from pathlib import Path
-from types import SimpleNamespace
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import jobs
 
 
-def test_linux_usa_node_do_driver(monkeypatch):
-    monkeypatch.setattr(jobs, "os", SimpleNamespace(name="posix", environ={"HOME": "/data"}))
-    monkeypatch.setattr(jobs.db, "obter_config", lambda _: None)
-    assert jobs.ambiente_scraper() == {"HOME": "/data"}
+def test_remove_caminho_legado_de_node_e_usa_driver_da_imagem(monkeypatch):
+    monkeypatch.setenv("HOME", "/data")
+    monkeypatch.setenv("PLAYWRIGHT_NODEJS_PATH", "/legacy/node")
+    ambiente = jobs.ambiente_scraper()
+    assert ambiente["HOME"] == "/data"
+    assert "PLAYWRIGHT_NODEJS_PATH" not in ambiente
 
 
-def test_respeita_node_do_ambiente(monkeypatch):
-    monkeypatch.setattr(jobs, "os", SimpleNamespace(name="posix", environ={"PLAYWRIGHT_NODEJS_PATH": "/opt/node"}))
-    monkeypatch.setattr(jobs.db, "obter_config", lambda _: None)
-    assert jobs.ambiente_scraper()["PLAYWRIGHT_NODEJS_PATH"] == "/opt/node"
+@pytest.mark.skipif(not Path("/proc").exists(), reason="process groups are validated on Linux")
+def test_timeout_encerra_filhos_que_ignoram_sigterm():
+    codigo_filho = (
+        "import signal, time; "
+        "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+        "time.sleep(60)"
+    )
+    codigo_pai = (
+        "import subprocess, sys, time\n"
+        f"filho = subprocess.Popen([sys.executable, '-c', {codigo_filho!r}])\n"
+        "print(filho.pid, flush=True)\n"
+        "while True:\n"
+        "    print('progresso', flush=True)\n"
+        "    time.sleep(0.05)\n"
+    )
+    linhas = []
+    with pytest.raises(subprocess.TimeoutExpired):
+        jobs.rodar_scraper_com_progresso(
+            [sys.executable, "-c", codigo_pai],
+            cwd=None,
+            env=None,
+            timeout_segundos=1,
+            callback_linha=linhas.append,
+        )
 
+    pid_filho = int(linhas[0])
+    stat = Path(f"/proc/{pid_filho}/stat")
 
-def test_configuracao_tem_prioridade(monkeypatch):
-    monkeypatch.setattr(jobs, "os", SimpleNamespace(name="posix", environ={"PLAYWRIGHT_NODEJS_PATH": "/opt/node"}))
-    monkeypatch.setattr(jobs.db, "obter_config", lambda _: "/custom/node")
-    assert jobs.ambiente_scraper()["PLAYWRIGHT_NODEJS_PATH"] == "/custom/node"
+    def estado_processo():
+        try:
+            return stat.read_text().split()[2]
+        except FileNotFoundError:
+            return None
 
-
-def test_windows_preserva_fallback(monkeypatch, tmp_path):
-    monkeypatch.setattr(jobs, "os", SimpleNamespace(name="nt", environ={}))
-    monkeypatch.setattr(jobs.db, "obter_config", lambda _: None)
-    monkeypatch.setattr(jobs, "caminho_recurso", lambda *args: tmp_path / "ausente.exe")
-    assert jobs.ambiente_scraper()["PLAYWRIGHT_NODEJS_PATH"] == r"C:\Program Files\nodejs\node.exe"
+    limite = time.monotonic() + 3
+    estado = estado_processo()
+    while estado not in (None, "Z") and time.monotonic() < limite:
+        time.sleep(0.05)
+        estado = estado_processo()
+    assert estado in (None, "Z")
 
 
 def test_timeout_sem_stdout_encerra_processo():

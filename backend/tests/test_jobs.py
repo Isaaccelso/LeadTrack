@@ -9,7 +9,7 @@ Cobre as partes testáveis sem rodar o scraper de verdade nem acessar rede:
 - rodar_scraper_com_progresso com um processo fake (sucesso, erro, timeout).
 
 Banco SQLite temporário via monkeypatch em db.CAMINHO_BANCO, nunca o leads.db real.
-Rodar com: py -m pytest tests/test_jobs.py
+Rodar em Linux com: cd backend && uv run --locked pytest tests/test_jobs.py
 """
 
 import subprocess
@@ -78,7 +78,7 @@ class TestTraduzirErroScraper:
 
     def test_arquivo_nao_encontrado(self):
         msg = jobs.traduzir_erro_scraper("no such file or directory", 127)
-        assert "google-maps-scraper.exe" in msg
+        assert "imagem Docker" in msg
 
     def test_timeout_deadline(self):
         msg = jobs.traduzir_erro_scraper("context deadline exceeded", 1)
@@ -282,7 +282,7 @@ class TestCallbackProgressoVerificacao:
 
 
 # ---------------------------------------------------------------------------
-# rodar_scraper_com_progresso — com um processo Python fake no lugar do .exe
+# rodar_scraper_com_progresso — com um processo Python fake no lugar do scraper
 # ---------------------------------------------------------------------------
 
 class TestRodarScraperComProgresso:

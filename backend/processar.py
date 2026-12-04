@@ -1,12 +1,12 @@
 """
-Processa o CSV bruto gerado pelo google-maps-scraper.exe:
+Processa o CSV bruto gerado pelo google-maps-scraper incluído na imagem Linux:
 - filtra empresas com nota >= NOTA_MINIMA e sem site cadastrado
 - gera o link do WhatsApp a partir do telefone
 - salva tudo num banco local (leads.db) pra nunca repetir o mesmo lead em buscas futuras
 - exporta um CSV só com os leads NOVOS de hoje, pronto pra abrir no Excel
 
-Uso:
-    py processar.py saidas\bruto.csv [queries.txt]
+Uso dentro do container:
+    docker compose exec prospectos python processar.py /data/saidas/bruto.csv
 """
 
 import csv

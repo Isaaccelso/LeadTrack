@@ -13,40 +13,26 @@ processo é leve — só bom senso.
 
 ## Ambiente de desenvolvimento
 
-Pré-requisitos: Python 3.11+, Node.js 20+, Windows (o scraper de Maps e os `.bat`
-são específicos da plataforma).
+O ambiente suportado para executar a aplicação é Docker Compose em Linux. O painel pode ser acessado por navegador em qualquer sistema operacional. Instale Docker Engine e o plugin Docker Compose, copie backend/.env.example para backend/.env, configure as credenciais e suba a aplicação:
 
-```powershell
-# Backend
-cd backend
-py -m pip install -r requirements.txt
-copy .env.example .env        # preencha ao menos uma chave de IA
+    cp backend/.env.example backend/.env
+    docker compose up --build -d
 
-# Frontend
-cd ../frontend
-npm install
-```
+Para desenvolvimento, Python 3.11+, uv 0.13.8, Node.js 20+ e npm são necessários para editar e validar os módulos. Os comandos abaixo não iniciam o servidor da aplicação:
 
-Suba os dois de uma vez com o `iniciar.bat` na raiz. Backend em `:5000`,
-frontend em `:5173`.
+    uv sync --project backend --locked
+    cd backend
+    uv run --locked pytest
+    cd ../frontend
+    npm ci
+    npm run build
+    npm run lint
+
+O fluxo Linux do GitHub Actions também constrói e valida a imagem Docker em cada pull request.
 
 ## Rodando os testes
 
-```powershell
-# Backend (pytest) - sempre rode antes de mandar o PR
-cd backend
-py -m pytest
-
-# Frontend (build + lint)
-cd frontend
-npm run build
-npm run lint
-```
-
-Os testes do backend não dependem de rede, scraper ou banco real (usam SQLite
-temporário e mocks dos provedores). Toda mudança de comportamento deve vir com
-teste.
-
+Os testes do backend usam SQLite temporário e mocks dos provedores. Mudanças de comportamento devem vir acompanhadas de testes.
 ## Convenções de código
 
 - **Nomes do domínio em português** (`leads`, `nichos`, `avaliar_site`,

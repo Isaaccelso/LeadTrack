@@ -116,8 +116,8 @@ export function FonteMapsCard() {
             }
           />
           <p className="text-xs text-muted-foreground">
-            A chave fica protegida no cofre de credenciais do Windows e nunca é
-            enviada ao navegador depois de salva.
+            A chave fica armazenada na configuração do LeadTrack e acompanha o
+            volume persistente do Docker; nunca é enviada ao navegador depois de salva.
           </p>
 
           <a

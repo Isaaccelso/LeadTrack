@@ -47,15 +47,27 @@ probe.unlink()
 subprocess.run(['uv', 'pip', 'check'], check=True)
 subprocess.run(['google-maps-scraper', '-h'], check=True, capture_output=True, timeout=15)
 import jobs
+os.environ.update({
+    'GOSOM_CONCURRENCY': '1',
+    'GOSOM_DEPTH': '2',
+    'GOSOM_LANG': 'pt',
+    'GOSOM_TIMEOUT': '30',
+    'GOSOM_INACTIVITY': '2s',
+    'GOSOM_FAST_MODE': 'false',
+    'GOSOM_EMAIL': 'false',
+})
 ambiente = jobs.ambiente_scraper()
 assert 'PLAYWRIGHT_NODEJS_PATH' not in ambiente, 'Container recebeu Node externo'
-# Inicializa o scraper/driver pelo ambiente REAL do backend, sem depender do Google.
-queries = Path('/data/smoke-empty-queries.txt')
-queries.write_text('')
-scraper = subprocess.run(['google-maps-scraper', '-input', str(queries),
-    '-results', '/data/smoke-empty.csv', '-c', '1', '-exit-on-inactivity', '2s'],
-    env=ambiente, cwd='/data', capture_output=True, text=True, timeout=30)
-assert scraper.returncode == 0, scraper.stdout + scraper.stderr
+config = jobs.configuracao_gosom(ambiente)
+comando = jobs.montar_comando_scraper('/data/smoke-empty.csv', config)
+assert comando[comando.index('-c') + 1] == '1'
+assert comando[comando.index('-depth') + 1] == '2'
+assert comando[comando.index('-lang') + 1] == 'pt'
+assert '-fast-mode' not in comando and '-email' not in comando
+# Inicializa o binário e o driver pela mesma chamada de produção, sem busca externa.
+Path('/data/queries.txt').write_text('')
+erro = jobs._executar_scraper(Path('/data/smoke-empty.csv'), ambiente)
+assert erro is None, erro
 chromes = list(Path('/opt/browsers').glob('chromium-*/chrome-linux*/chrome'))
 assert chromes, "Chromium ausente"
 result = subprocess.run([str(chromes[0]), '--headless', '--no-sandbox', '--disable-dev-shm-usage',

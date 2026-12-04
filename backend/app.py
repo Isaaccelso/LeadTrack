@@ -58,6 +58,8 @@ import rotas_instagram
 import rotas_leads
 import mcp_server
 
+jobs.configuracao_gosom()
+
 app = Flask(__name__)
 app.secret_key = os.environ.get("PROSPECCAO_SECRET_KEY") or secrets.token_hex(32)
 app.config.update(

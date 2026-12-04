@@ -10,12 +10,13 @@ na fase 3).
 import json
 import logging
 import os
-import shutil
+import re
 import signal
 import subprocess
 import sys
 import threading
 import time
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -25,6 +26,8 @@ import processar
 from paths import DIR_DADOS, DIR_RECURSOS
 
 logger = logging.getLogger(__name__)
+BINARIO_SCRAPER = Path("/usr/local/bin/google-maps-scraper")
+_PADRAO_DURACAO_GO = re.compile(r"(\d+(?:\.\d+)?)(ns|us|µs|ms|s|m|h)")
 
 # recursos read-only (código do Instagram) ficam junto do app;
 # tudo que os jobs ESCREVEM (queries.txt, saidas/) vai pra área de dados
@@ -32,7 +35,138 @@ APP_DIR = DIR_RECURSOS
 PASTA_INSTAGRAM = DIR_RECURSOS / "instagram"
 sys.path.insert(0, str(PASTA_INSTAGRAM))
 
-TIMEOUT_SCRAPER_SEGUNDOS = 900  # 15 minutos - nunca deve travar pra sempre
+
+@dataclass(frozen=True)
+class ConfiguracaoGosom:
+    concorrencia: int
+    profundidade: int
+    idioma: str
+    timeout_segundos: int
+    inatividade: str
+    modo_rapido: bool
+    extrair_email: bool
+
+
+def _inteiro_env(ambiente, nome, padrao, minimo, maximo):
+    valor = ambiente.get(nome, str(padrao)).strip()
+    try:
+        numero = int(valor)
+    except (TypeError, ValueError) as erro:
+        raise ValueError(f"{nome} deve ser um número inteiro") from erro
+    if not minimo <= numero <= maximo:
+        raise ValueError(f"{nome} deve ficar entre {minimo} e {maximo}")
+    return numero
+
+
+def _booleano_env(ambiente, nome, padrao):
+    valor = ambiente.get(nome, str(padrao)).strip().lower()
+    if valor in {"true", "1"}:
+        return True
+    if valor in {"false", "0"}:
+        return False
+    raise ValueError(f"{nome} deve ser true, false, 1 ou 0")
+
+
+def _duracao_go_segundos(valor, nome):
+    texto = str(valor).strip()
+    partes = list(_PADRAO_DURACAO_GO.finditer(texto))
+    if not partes or "".join(parte.group(0) for parte in partes) != texto:
+        raise ValueError(f"{nome} deve ser uma duração Go, por exemplo 3m ou 30s")
+
+    fatores = {
+        "ns": 1e-9,
+        "us": 1e-6,
+        "µs": 1e-6,
+        "ms": 1e-3,
+        "s": 1,
+        "m": 60,
+        "h": 3600,
+    }
+    segundos = sum(float(parte.group(1)) * fatores[parte.group(2)] for parte in partes)
+    if not 0 < segundos <= 86_400:
+        raise ValueError(f"{nome} deve ser maior que zero e não exceder 24 horas")
+    return segundos
+
+
+def configuracao_gosom(ambiente=None):
+    """Lê e valida configurações do binário fixado antes de iniciar uma busca."""
+    ambiente = os.environ if ambiente is None else ambiente
+    concorrencia = _inteiro_env(ambiente, "GOSOM_CONCURRENCY", 4, 1, 32)
+    profundidade = _inteiro_env(ambiente, "GOSOM_DEPTH", 10, 1, 100)
+    idioma = ambiente.get("GOSOM_LANG", "pt").strip()
+    if len(idioma) > 35 or not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", idioma):
+        raise ValueError("GOSOM_LANG deve ser um código de idioma, como pt ou pt-BR")
+
+    timeout = _inteiro_env(ambiente, "GOSOM_TIMEOUT", 900, 1, 86_400)
+    inatividade = ambiente.get("GOSOM_INACTIVITY", "3m").strip()
+    segundos_inatividade = _duracao_go_segundos(inatividade, "GOSOM_INACTIVITY")
+    if segundos_inatividade > timeout:
+        raise ValueError("GOSOM_INACTIVITY não pode exceder GOSOM_TIMEOUT")
+
+    modo_rapido = _booleano_env(ambiente, "GOSOM_FAST_MODE", "false")
+    extrair_email = _booleano_env(ambiente, "GOSOM_EMAIL", "false")
+    if modo_rapido and extrair_email:
+        raise ValueError("GOSOM_EMAIL não pode ser true com GOSOM_FAST_MODE=true")
+
+    return ConfiguracaoGosom(
+        concorrencia=concorrencia,
+        profundidade=profundidade,
+        idioma=idioma,
+        timeout_segundos=timeout,
+        inatividade=inatividade,
+        modo_rapido=modo_rapido,
+        extrair_email=extrair_email,
+    )
+
+
+def montar_comando_scraper(arquivo_bruto, configuracao, flags_extras=(), proxies=None):
+    """Monta a chamada do Gosom mantendo saída CSV, proxy e coordenadas opcionais."""
+    comando = [
+        str(BINARIO_SCRAPER),
+        "-input", str(DIR_DADOS / "queries.txt"),
+        "-results", str(arquivo_bruto),
+        "-c", str(configuracao.concorrencia),
+        "-depth", str(configuracao.profundidade),
+        "-lang", configuracao.idioma,
+        "-exit-on-inactivity", configuracao.inatividade,
+        *flags_extras,
+    ]
+    modo_rapido_efetivo = configuracao.modo_rapido and "-geo" in flags_extras
+    if modo_rapido_efetivo:
+        comando.append("-fast-mode")
+    if configuracao.extrair_email:
+        comando.append("-email")
+    if proxies:
+        comando += ["-proxies", proxies]
+    return comando
+
+
+def _segredos_de_proxies(proxies):
+    if not proxies:
+        return ()
+    segredos = set()
+    for proxy in proxies.split(","):
+        proxy = proxy.strip()
+        if not proxy:
+            continue
+        segredos.add(proxy)
+        autoridade = proxy.split("://", 1)[-1]
+        autenticacao, separador, _ = autoridade.partition("@")
+        if separador:
+            segredos.add(autenticacao)
+    return tuple(sorted(segredos, key=len, reverse=True))
+
+
+def _redigir_segredos(texto, segredos=()):
+    for segredo in segredos:
+        texto = texto.replace(segredo, "[proxy]")
+    return re.sub(
+        r"([A-Za-z][A-Za-z0-9+.-]*://)[^/@\s,]+@",
+        r"\1***@",
+        texto,
+        flags=re.IGNORECASE,
+    )
+
 
 # guarda o estado da busca em andamento (pra não deixar disparar duas ao mesmo tempo
 # e pra interface conseguir perguntar "já terminou?"). "etapa" e os contadores dão
@@ -224,16 +358,22 @@ def traduzir_erro_scraper(stderr, returncode):
     )
 
 
-def _ler_stderr_em_thread(pipe, buffer_lista):
+def _ler_stderr_em_thread(pipe, buffer_lista, segredos=()):
     """Lê stderr continuamente numa thread separada, pra não bloquear o pipe
     (senão o processo trava se encher o buffer de stderr enquanto só lemos stdout)."""
     for linha in iter(pipe.readline, ""):
         buffer_lista.append(linha)
-        logger.info("%s", linha.rstrip(), extra={"event": "scraper.output", "stream": "stderr"})
+        logger.info(
+            "%s",
+            _redigir_segredos(linha.rstrip(), segredos),
+            extra={"event": "scraper.output", "stream": "stderr"},
+        )
     pipe.close()
 
 
-def rodar_scraper_com_progresso(comando, cwd, env, timeout_segundos, callback_linha=None):
+def rodar_scraper_com_progresso(
+    comando, cwd, env, timeout_segundos, callback_linha=None, segredos_log=()
+):
     """Roda o scraper igual subprocess.run(), mas lê o stdout linha a linha em tempo
     real (em vez de esperar o processo inteiro terminar), chamando callback_linha
     a cada linha - é isso que alimenta o contador de progresso ao vivo."""
@@ -295,14 +435,20 @@ def rodar_scraper_com_progresso(comando, cwd, env, timeout_segundos, callback_li
 
     stderr_linhas = []
     thread_stderr = threading.Thread(
-        target=_ler_stderr_em_thread, args=(processo.stderr, stderr_linhas), daemon=True
+        target=_ler_stderr_em_thread,
+        args=(processo.stderr, stderr_linhas, segredos_log),
+        daemon=True,
     )
     thread_stderr.start()
 
     inicio = time.monotonic()
     try:
         for linha in processo.stdout:
-            logger.info("%s", linha.rstrip(), extra={"event": "scraper.output", "stream": "stdout"})
+            logger.info(
+                "%s",
+                _redigir_segredos(linha.rstrip(), segredos_log),
+                extra={"event": "scraper.output", "stream": "stdout"},
+            )
             if time.monotonic() - inicio > timeout_segundos:
                 encerrar_processo()
                 processo.wait(timeout=5)
@@ -379,26 +525,31 @@ def ambiente_scraper():
 def _executar_scraper(arquivo_bruto, ambiente, flags_extras=()):
     """Roda o binário do scraper uma vez, com progresso ao vivo.
     Retorna None em sucesso, ou a mensagem de erro amigável em falha."""
-    binario_configurado = os.environ.get("GOOGLE_MAPS_SCRAPER_BIN")
-    binario_scraper = (
-        Path(binario_configurado) if binario_configurado
-        else shutil.which("google-maps-scraper")
-    )
-    if not binario_scraper:
+    configuracao = configuracao_gosom(ambiente)
+    if not BINARIO_SCRAPER.is_file() or not os.access(BINARIO_SCRAPER, os.X_OK):
         return traduzir_erro_scraper("google-maps-scraper not found", 127)
 
-    comando_scraper = [
-        str(binario_scraper),
-        "-input", str(DIR_DADOS / "queries.txt"),
-        "-results", str(arquivo_bruto),
-        "-lang", "pt",
-        "-depth", "5",
-        "-exit-on-inactivity", "3m",
-        *flags_extras,
-    ]
     proxies = db.obter_config("scraper_proxies")
-    if proxies:
-        comando_scraper += ["-proxies", proxies]
+    segredos_proxy = _segredos_de_proxies(proxies)
+    modo_rapido_efetivo = configuracao.modo_rapido and "-geo" in flags_extras
+    comando_scraper = montar_comando_scraper(
+        arquivo_bruto,
+        configuracao,
+        flags_extras=flags_extras,
+        proxies=proxies,
+    )
+    logger.info(
+        "Configuração Gosom: concurrency=%s depth=%s lang=%s timeout=%ss "
+        "inactivity=%s fast_mode=%s email=%s",
+        configuracao.concorrencia,
+        configuracao.profundidade,
+        configuracao.idioma,
+        configuracao.timeout_segundos,
+        configuracao.inatividade,
+        modo_rapido_efetivo,
+        configuracao.extrair_email,
+        extra={"event": "scraper.config"},
+    )
 
     try:
         # cwd precisa ser GRAVÁVEL: o scraper cria arquivos de trabalho (cache do
@@ -407,21 +558,26 @@ def _executar_scraper(arquivo_bruto, ambiente, flags_extras=()):
             comando=comando_scraper,
             cwd=str(DIR_DADOS),
             env=ambiente,
-            timeout_segundos=TIMEOUT_SCRAPER_SEGUNDOS,
+            timeout_segundos=configuracao.timeout_segundos,
             callback_linha=_processar_linha_de_progresso_scraper,
+            segredos_log=segredos_proxy,
         )
     except subprocess.TimeoutExpired:
-        logger.error("scraper excedeu o tempo limite de %ss", TIMEOUT_SCRAPER_SEGUNDOS)
+        logger.error("scraper excedeu o tempo limite de %ss", configuracao.timeout_segundos)
         return (
             "A busca demorou demais e foi cancelada. Tente com menos nichos por vez, "
             "ou confira sua conexão com a internet."
         )
     except FileNotFoundError:
-        logger.exception("executável do scraper ou seu driver não encontrado")
+        logger.error("binário Linux do scraper ou driver não encontrado na imagem")
         return traduzir_erro_scraper("google-maps-scraper not found", 127)
 
     if returncode != 0:
-        logger.error("scraper falhou (código %s). stderr: %s", returncode, stderr_completo[-2000:])
+        logger.error(
+            "scraper falhou (código %s). stderr: %s",
+            returncode,
+            _redigir_segredos(stderr_completo[-2000:], segredos_proxy),
+        )
         return traduzir_erro_scraper(stderr_completo, returncode)
     return None
 
